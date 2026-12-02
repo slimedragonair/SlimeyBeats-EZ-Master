@@ -79,6 +79,11 @@ Current mastering controls and reference measurements still drive the render,
 and output safety measurements still run. Recovery files do not supply trusted
 cache entries; replacement audio or a changed profile gets measured again.
 
+The December 2, 2026 Windows retest used two alternating-order pairs per mix.
+Across the same three real mixes, Master took 0.38–0.88 seconds less after
+Analyze, including the file reopen and 10–13 ms PCM match. Pre-EQ and final
+PCM, non-timing report fields, and saved WAV and MP3 files matched exactly.
+
 For a local quality check, the opt-in `mastering_quality_probe` example times
 decode, Analyze, native Master preview, and checked WAV 24-bit and MP3 exports.
 Pass a new output directory, a repetition count, and one or more local audio
