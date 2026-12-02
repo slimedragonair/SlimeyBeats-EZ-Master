@@ -46,11 +46,13 @@ pub fn show(app: &mut MasterCraftApp, ui: &mut egui::Ui) {
         .auto_shrink([false, false])
         .show(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 8.;
+            let mut selected = app.selected;
             for (i, track) in app.tracks.iter().enumerate() {
                 let name = track.path.file_name().unwrap_or_default().to_string_lossy();
                 let text = format!("{:02}  {name}\n{}", i + 1, track.status);
                 if ui
-                    .add(
+                    .add_enabled(
+                        !app.busy,
                         crystal_button::secondary(&text)
                             .selected(app.selected == Some(i))
                             .min_size(egui::vec2(ui.available_width(), 66.))
@@ -59,13 +61,10 @@ pub fn show(app: &mut MasterCraftApp, ui: &mut egui::Ui) {
                     .on_hover_text(track.path.display().to_string())
                     .clicked()
                 {
-                    app.selected = Some(i);
-                    app.loaded = None;
-                    app.suggested_eq = None;
-                    app.suggestion_note = None;
-                    app.player.stop();
+                    selected = Some(i);
                 }
             }
+            app.select_track(selected);
             if app.tracks.is_empty() {
                 drop_zone(ui, app.busy, queue_height.min(204.));
             }
@@ -116,14 +115,12 @@ fn queue_actions(app: &mut MasterCraftApp, ui: &mut egui::Ui) {
                 && let Some(i) = app.selected
             {
                 app.tracks.remove(i);
-                app.selected = if app.tracks.is_empty() {
+                let next = if app.tracks.is_empty() {
                     None
                 } else {
                     Some(i.min(app.tracks.len() - 1))
                 };
-                app.loaded = None;
-                app.player.unload();
-                app.eq_live.reset_source();
+                app.load_track_selection(next);
             }
                 if ui
                     .add(
@@ -137,10 +134,7 @@ fn queue_actions(app: &mut MasterCraftApp, ui: &mut egui::Ui) {
                     .clicked()
                 {
                     app.tracks.clear();
-                    app.selected = None;
-                    app.loaded = None;
-                    app.player.unload();
-                    app.eq_live.reset_source();
+                    app.load_track_selection(None);
                 }
             });
         }

@@ -1,3 +1,4 @@
+use super::track_eq::TrackEq;
 use crate::{
     analysis::{self, Analysis},
     audio::{self, Audio},
@@ -59,8 +60,17 @@ pub fn suggest_eq(
                 &crate::paths::app_root().join("profiles"),
             )?;
             let source = result.raw.as_ref().unwrap_or(&result.before).clone();
-            let measured = analysis::analyze(&source, &p)?;
-            let proposal = crate::dsp::eq_suggestion::proposal(&measured, &p)?;
+            let fallback;
+            let measured = if result.raw.is_none() {
+                &result.analysis
+            } else if let Some(measurement) = result.raw_analysis.as_deref() {
+                measurement
+            } else {
+                // A raw master without its measurement cannot use the original's analysis.
+                fallback = analysis::analyze(&source, &p)?;
+                &fallback
+            };
+            let proposal = crate::dsp::eq_suggestion::proposal(measured, &p)?;
             let summary = match &proposal.high_frequency {
                 Some(highs) if highs.excess_candidate => format!(
                     "Possible excess at {:.0}–{:.1} kHz. Proposed Air cut: {:.2} dB. Heuristic; compare by ear.",
@@ -101,6 +111,7 @@ pub struct BatchInput {
     pub index: usize,
     pub path: PathBuf,
     pub audio: Option<Arc<Audio>>,
+    pub(super) eq: TrackEq,
 }
 
 pub fn batch(
@@ -147,11 +158,16 @@ pub fn batch(
                     .map(|f| analysis::analyze(&audio::load(f)?, p))
                     .transpose()
             });
-        for BatchInput {
-            index,
-            path: file,
-            audio: recovered,
-        } in files
+        let total = files.len().max(1) as f32;
+        for (
+            ordinal,
+            BatchInput {
+                index,
+                path: file,
+                audio: recovered,
+                eq,
+            },
+        ) in files.into_iter().enumerate()
         {
             if cancel.load(Ordering::Relaxed) {
                 break;
@@ -176,13 +192,16 @@ pub fn batch(
                         report: None,
                     });
                 }
-                let progress = |fraction, msg: &str| {
-                    let _ = tx.send(Event::Progress(index, fraction, msg.into()));
+                let progress = |fraction: f32, msg: &str| {
+                    let overall = (ordinal as f32 + fraction.clamp(0., 1.)) / total;
+                    let _ = tx.send(Event::Progress(index, overall, msg.into()));
                     ctx.request_repaint();
                 };
+                let mut track_settings = settings.clone();
+                eq.apply(&mut track_settings);
                 let mut mastered = preview::master(
                     &before,
-                    &settings,
+                    &track_settings,
                     p,
                     r.as_ref(),
                     &file.to_string_lossy(),

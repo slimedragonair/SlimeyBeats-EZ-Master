@@ -296,6 +296,24 @@ p {
 .track-card p {
     font-size: 12px;
 }
+#mastering-queue {
+    grid-column: 1 / -1;
+    margin-top: 8px;
+    padding: 10px;
+    border: 1px solid #654a74;
+    border-radius: 10px;
+    min-width: 0;
+}
+#mastering-queue-next {
+    overflow-wrap: anywhere;
+    margin: 4px 0;
+}
+.mastering-queue-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 4px;
+}
 .studio {
     display: flex;
     flex-direction: column;

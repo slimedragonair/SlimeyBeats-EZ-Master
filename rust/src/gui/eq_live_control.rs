@@ -30,6 +30,7 @@ pub struct EqLiveState {
 }
 impl EqLiveState {
     pub fn reset_source(&mut self) {
+        self.revision += 1;
         self.key = None;
         self.model = None;
         self.changed = None;

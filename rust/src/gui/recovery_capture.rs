@@ -58,8 +58,10 @@ pub(super) fn capture(app: &MasterCraftApp) -> Result<Capture> {
     let tracks = app
         .tracks
         .iter()
-        .map(|t| SavedTrack {
+        .enumerate()
+        .map(|(index, t)| SavedTrack {
             path: t.path.clone(),
+            eq: Some(app.track_eq(index)),
             result: t.result.as_ref().map(|r| SavedResult {
                 before: assets.add(&r.before),
                 raw: r.raw.as_ref().map(|a| assets.add(a)),

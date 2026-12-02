@@ -65,6 +65,7 @@ mod test_fixture;
 mod theme;
 mod tool_setup;
 mod tour_spotlight;
+mod track_eq;
 mod update_launch;
 mod update_state;
 mod update_view;

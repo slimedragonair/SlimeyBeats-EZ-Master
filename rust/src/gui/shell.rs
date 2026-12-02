@@ -328,6 +328,10 @@ impl MasterCraftApp {
                         });
                         gap[0] = identity.response.rect.right() + 22.;
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            let all = self.tab != 3
+                                && self.track_scope == super::app::TrackScope::Queue
+                                && self.tracks.len() > 1;
+                            let label = if all { "Analyze queue" } else { "Analyze" };
                             let analyze = ui
                                 .add_enabled(
                                     !self.busy
@@ -337,7 +341,7 @@ impl MasterCraftApp {
                                         } else {
                                             !self.tracks.is_empty()
                                         },
-                                    crystal_button::primary("Analyze")
+                                    crystal_button::primary(label)
                                         .icon(Icon::Analyze)
                                         .min_size(vec2(140., 42.)),
                                 )
@@ -576,7 +580,7 @@ impl MasterCraftApp {
                 match self.studio.working_copy() {
                     Ok(path) => {
                         self.add_paths(vec![path]);
-                        self.selected = self.tracks.len().checked_sub(1);
+                        self.select_track(self.tracks.len().checked_sub(1));
                         self.activate_workspace(0);
                         self.status =
                             "Studio working copy added · Analyze or Master when ready".into();

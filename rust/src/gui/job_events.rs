@@ -64,8 +64,7 @@ impl MasterCraftApp {
                     }
                 }
                 Event::Progress(index, fraction, message) => {
-                    self.progress =
-                        ((index as f32 + fraction) / self.tracks.len().max(1) as f32).clamp(0., 1.);
+                    self.progress = fraction.clamp(0., 1.);
                     self.status = message.clone();
                     if let Some(track) = self.tracks.get_mut(index) {
                         track.status = message;
@@ -127,7 +126,7 @@ impl MasterCraftApp {
                         .into();
                         track.result = Some(result);
                     }
-                    if incoming_audio {
+                    if incoming_audio && self.selected == Some(index) {
                         self.eq_dirty = false;
                         if self.active_job == Some(JobKind::Export) {
                             self.eq_live.ready = self.eq_live.revision;

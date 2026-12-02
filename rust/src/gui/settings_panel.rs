@@ -1,6 +1,8 @@
 //! Mastering actions and progressive disclosure; focused editors live in mastering_controls.
 use super::{
-    app::MasterCraftApp, crystal_button, help, learning_ui, mastering_controls, skin_icons::Icon,
+    app::{MasterCraftApp, TrackScope},
+    crystal_button, help, learning_ui, mastering_controls,
+    skin_icons::Icon,
     theme,
 };
 use crate::config::Settings;
@@ -12,19 +14,30 @@ pub fn show(app: &mut MasterCraftApp, ui: &mut egui::Ui, ctx: &egui::Context) {
     let previous_profile = app.settings.profile.clone();
     let direction_changed = app.mastering_direction_changed();
     ui.add_enabled_ui(!app.busy && !app.tracks.is_empty(), |ui| {
+        let count = app.tracks.len();
+        if count > 1 {
+            ui.horizontal_wrapped(|ui| {
+                ui.selectable_value(&mut app.track_scope, TrackScope::Selected, "Selected track");
+                ui.selectable_value(&mut app.track_scope, TrackScope::Queue, "Whole queue");
+            }).response.on_hover_text("Applies to Analyze and Master. Export always saves the selected preview.");
+        }
+        let whole_queue = count > 1 && app.track_scope == TrackScope::Queue;
         let has_master = app.current().is_some_and(|(_, r)| r.after.is_some());
         let master = ui
             .add_sized(
                 [ui.available_width(), 42.],
-                theme::primary(match (has_master, app.tracks.len()) {
-                    (true, 1) => "Re-master track".to_owned(),
-                    (false, 0 | 1) => "Master track".to_owned(),
-                    (true, count) => format!("Re-master {count} tracks"),
-                    (false, count) => format!("Master {count} tracks"),
+                theme::primary(if whole_queue {
+                    format!("Master queue · {count} tracks")
+                } else if has_master {
+                    "Re-master track".to_owned()
+                } else {
+                    "Master track".to_owned()
                 })
                 .icon(Icon::Layers),
             )
-            .on_hover_text(if has_master {
+            .on_hover_text(if whole_queue {
+                "Prepare or replace every queued preview in order. Each track keeps its own EQ. Export stays separate."
+            } else if has_master {
                 help::REMASTER
             } else {
                 help::MASTER

@@ -56,6 +56,7 @@ fn mastering_and_eq_do_not_export_until_explicit_export() {
             index: 0,
             path: input.clone(),
             audio: None,
+            eq: Default::default(),
         }],
         settings.clone(),
         false,

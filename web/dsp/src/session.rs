@@ -14,6 +14,7 @@ use mastercraft::{
     engine,
     report::Report,
 };
+use std::cell::OnceCell;
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
@@ -21,17 +22,28 @@ pub struct Session {
     input: Audio,
     reference: Option<Analysis>,
     raw: Option<Audio>,
+    raw_measurement: Option<Analysis>,
     report: Option<Report>,
     raw_reference_stale: bool,
+    input_measurement: OnceCell<Analysis>,
 }
 
 impl Session {
     fn eq_proposal(&self, json: &str) -> anyhow::Result<eq_suggestion::EqSuggestion> {
         let s = settings(json)?;
         let p = profile(&s.profile)?;
-        let source = self.raw.as_ref().unwrap_or(&self.input);
-        let measurement = analysis::analyze(source, &p)?;
-        eq_suggestion::proposal(&measurement, &p)
+        // Proposals only use source measurements; the current profile is applied
+        // when forming the curve. The delivery report changes after export, so
+        // store the measurements for the immutable pre-EQ master separately.
+        if let Some(measurement) = &self.raw_measurement {
+            return eq_suggestion::proposal(measurement, &p);
+        }
+        if self.input_measurement.get().is_none() {
+            let _ = self
+                .input_measurement
+                .set(analysis::analyze(&self.input, &p)?);
+        }
+        eq_suggestion::proposal(self.input_measurement.get().unwrap(), &p)
     }
 
     fn export_source(&self) -> anyhow::Result<&Audio> {
@@ -66,8 +78,10 @@ impl Session {
             input,
             reference: None,
             raw: None,
+            raw_measurement: None,
             report: None,
             raw_reference_stale: false,
+            input_measurement: OnceCell::new(),
         })
     }
 
@@ -96,7 +110,11 @@ impl Session {
         let s = settings(json).map_err(failure)?;
         let p = profile(&s.profile).map_err(failure)?;
         let a = analysis::analyze(&self.input, &p).map_err(failure)?;
-        serde_json::to_string(&a).map_err(failure)
+        let json = serde_json::to_string(&a).map_err(failure)?;
+        if self.input_measurement.get().is_none() {
+            let _ = self.input_measurement.set(a);
+        }
+        Ok(json)
     }
 
     pub fn reference_analysis(&self) -> Result<String, JsValue> {
@@ -121,6 +139,7 @@ impl Session {
         )
         .map_err(failure)?;
         let raw_analysis = mastered.report.output.clone();
+        self.raw_measurement = Some(raw_analysis.clone());
         self.raw = Some(mastered.audio);
         self.report = Some(mastered.report);
         self.raw_reference_stale = false;

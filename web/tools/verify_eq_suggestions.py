@@ -80,6 +80,7 @@ def check_width(browser, base, width, args, result, source, replacement):
         page.locator('#master:visible, #mobile-master:visible').first.click()
         expect(page.locator('#export')).to_be_enabled(timeout=120000)
         page.locator('#tab-eq').click()
+        flat = band_state(page)
         edit_warmth(page)
         before = band_state(page)
         page.locator('#suggest').click()
@@ -139,8 +140,21 @@ def check_width(browser, base, width, args, result, source, replacement):
         expect(page.locator('#master')).to_be_enabled(timeout=30000)
         expect(page.locator('#suggest')).to_have_text('✦ Suggest EQ')
         assert 'Repeated or sustained broadband' not in page.locator('#eq-suggestion-notes').inner_text()
-        assert band_state(page) == edited
-        row['checks'].append('same-name same-layout replacement clears source-specific proposal and metadata without resetting EQ')
+        assert band_state(page) == flat
+        row['checks'].append('same-name same-layout replacement clears source-specific proposal, metadata and manual EQ')
+
+        source_count = page.evaluate("()=>eqSuggestionAudit.actions.filter(action=>action==='load').length")
+        with page.expect_file_chooser() as chooser:
+            page.locator('#add').click()
+        chooser.value.set_files([str(source), str(replacement)])
+        expect(page.locator('#mastering-queue-count')).to_have_text('2 waiting')
+        assert page.evaluate("()=>eqSuggestionAudit.actions.filter(action=>action==='load').length") == source_count
+        page.locator('#mastering-open-next').click()
+        expect(page.locator('#mastering-queue-count')).to_have_text('1 waiting')
+        assert page.evaluate("()=>eqSuggestionAudit.actions.filter(action=>action==='load').length") == source_count + 1
+        page.locator('#mastering-skip-next').click()
+        expect(page.locator('#mastering-queue')).not_to_be_visible()
+        row['checks'].append('multi-file picker retains one active audio session; open decodes one queued file and skip decodes none')
         assert not row['errors'] and not row['downloads'], row
         row.update(passed=True, layout=layout, summary=summary, high_frequency=proposal['high_frequency'])
     except Exception as error:

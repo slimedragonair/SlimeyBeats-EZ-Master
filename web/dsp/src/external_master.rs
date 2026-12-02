@@ -146,6 +146,7 @@ impl Session {
             "report": report,
             "raw_analysis": report.output,
         }))?;
+        self.raw_measurement = Some(report.output.clone());
         self.raw = Some(raw);
         self.report = Some(report);
         self.raw_reference_stale = false;

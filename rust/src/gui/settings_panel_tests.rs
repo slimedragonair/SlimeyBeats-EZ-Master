@@ -36,6 +36,7 @@ fn load_preview(app: &mut MasterCraftApp) {
         path: "test_song.wav".into(),
         status: "Preview ready".into(),
         recovered_source: None,
+        eq: Default::default(),
         result: Some(Arc::new(TrackResult {
             before: audio.clone(),
             raw: None,

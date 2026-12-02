@@ -43,8 +43,11 @@ pub(super) fn key(app: &MasterCraftApp) -> Result<u64> {
         ),
     ))?
     .hash(&mut hash);
-    for track in &app.tracks {
+    for (index, track) in app.tracks.iter().enumerate() {
         track.path.hash(&mut hash);
+        if app.selected != Some(index) {
+            serde_json::to_vec(&track.eq)?.hash(&mut hash);
+        }
         track
             .result
             .as_ref()

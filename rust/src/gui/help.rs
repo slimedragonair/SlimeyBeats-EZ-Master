@@ -1,6 +1,6 @@
 //! Beginner-facing descriptions shared by labels and their controls.
 use eframe::egui;
-pub const ANALYZE: &str = "Measure the original files and flag possible problems. This does not change the audio or save a master. Analyze again after adding new files.";
+pub const ANALYZE: &str = "Measure the selected track, or all tracks when Whole queue is active. This does not change audio or save a master.";
 pub const MASTER: &str = "Build a mastered preview from the original file using your current settings. Nothing is exported yet. Compare it, adjust EQ, or re-master before saving.";
 pub const REMASTER: &str = "Rebuild from the original file using the current settings. Processing never stacks on the previous master. Your earlier exported files are preserved.";
 pub const EXPORT: &str = "Save the selected master with its current EQ settings. This does not re-run automatic mastering. If final EQ measurements are still preparing, export resolves them first. Existing files receive a numbered name instead of being replaced.";

@@ -31,6 +31,8 @@ import { serverProcessing } from "./hybrid/main-controls.js";
 import { RemoteMastering } from "./hybrid/remote-mastering.js";
 import { uploadWav } from "./hybrid/pcm-transfer.js";
 import { wireEqSuggestions } from "./eq-suggestions.js";
+import { createMasteringQueue } from "./mastering-queue.js";
+import { resetMasteringEq } from "./mastering-eq-state.js";
 
 let settings,
     defaults,
@@ -56,6 +58,7 @@ let settings,
     jobFeedback,
     eqSuggestions;
 let exportAbort;
+const masteringQueue = createMasteringQueue(loadFile);
 const player = createPlayerRouter(syncControls, (error) => {
     status(error.message, true);
 });
@@ -144,6 +147,15 @@ function syncControls() {
     });
     for (const id of ["add", "demo", "reference", "clear"])
         $(id).disabled = locked || !ready;
+    $("mastering-queue").hidden = !masteringQueue.length;
+    const queueCount = `${masteringQueue.length} waiting`;
+    if ($("mastering-queue-count").textContent !== queueCount)
+        $("mastering-queue-count").textContent = queueCount;
+    const nextName = masteringQueue.next ? `Next: ${masteringQueue.next.name}` : "";
+    if ($("mastering-queue-next").textContent !== nextName)
+        $("mastering-queue-next").textContent = nextName;
+    for (const id of ["mastering-open-next", "mastering-skip-next"])
+        $(id).disabled = locked || !ready || masteringQueue.loading || !masteringQueue.length;
     $("analyze").disabled = document.body.classList.contains("studio-mode")
         ? studio.busy || !studio.loaded
         : locked || !loaded;
@@ -244,7 +256,7 @@ function eqChanged() {
             });
             if (version === revision) plots.curve = curve;
         } catch (error) {
-            if (error.name !== "AbortError") status(error.message, true);
+            if (version === revision && error.name !== "AbortError") status(error.message, true);
         }
     }, 45);
     $("eq-output-value").textContent = `${settings.eq_output_db.toFixed(1)} dB`;
@@ -252,6 +264,14 @@ function eqChanged() {
         status(
             "Live EQ updated. Export resolves whole-track loudness and checks the saved file's peak.",
         );
+}
+function resetEq(rate) {
+    resetMasteringEq(settings, defaults);
+    $("hold").checked = settings.eq_hold_loudness;
+    $("eq-output").value = settings.eq_output_db;
+    plots.curve = new Float32Array(256);
+    buildBands(settings, eqChanged, rate);
+    eqChanged();
 }
 function clearMaster() {
     eqSuggestions?.clear();
@@ -304,7 +324,8 @@ async function loadWorker(buffer = player.original, reference = referenceFile) {
     }
 }
 async function loadFile(file) {
-    if (!file) return;
+    if (!file || busy || restoring) return false;
+    let loaded = false;
     studio.pause();
     await job(async (ensureCurrent) => {
         const remote = serverProcessing.enabled;
@@ -340,12 +361,35 @@ async function loadFile(file) {
             "Track loaded · Analyze or Master to begin";
         $("filemeta").textContent =
             `${time(Math.round(buffer.duration))} · ${buffer.numberOfChannels === 2 ? "Stereo" : "Mono"} · ${remote ? "server" : "decoded"} ${buffer.sampleRate.toLocaleString()} Hz`;
-        buildBands(settings, eqChanged, buffer.sampleRate);
+        resetEq(buffer.sampleRate);
         page("overview");
         status(
             "Track ready. Analyze to inspect the mix, or Master to create a preview.",
         );
-    });
+        loaded = true;
+    }, "import");
+    return loaded;
+}
+async function openNextTrack() {
+    if (busy || restoring || !ready || !masteringQueue.next) return;
+    if (player.master && !window.confirm("Open the next track and replace this preview? Export first if you want to keep it."))
+        return;
+    try {
+        await masteringQueue.openNext();
+    } finally {
+        syncControls();
+    }
+}
+async function addMasteringFiles(files) {
+    if (busy || restoring || !ready || !files.length) return;
+    if (files.length === 1 && !masteringQueue.length) {
+        await loadFile(files[0]);
+        return;
+    }
+    masteringQueue.append(files);
+    syncControls();
+    if (!player.original) await openNextTrack();
+    else status("Tracks queued. Finish the current track, then choose Open next track.");
 }
 async function ensureRemoteSource(ensureCurrent, syncReference = true) {
     if (!serverProcessing.enabled) throw new Error("Turn on Server processing to edit this server project.");
@@ -555,8 +599,14 @@ for (const id of ["overview", "eq", "report", "studio-tools"])
     $(`tab-${id}`).onclick = () => page(id);
 $("add").onclick = $("drop").onclick = () => $("file").click();
 $("file").onchange = () => {
-    loadFile($("file").files[0]);
+    const files = Array.from($("file").files);
     $("file").value = "";
+    void addMasteringFiles(files);
+};
+$("mastering-open-next").onclick = openNextTrack;
+$("mastering-skip-next").onclick = () => {
+    masteringQueue.skip();
+    syncControls();
 };
 $("demo").onclick = () =>
     job(async (ensureCurrent) => {
@@ -625,12 +675,8 @@ $("eq-output").oninput = () => {
     eqChanged();
 };
 $("reset-eq").onclick = () => {
-    if (!settings) return;
-    settings.manual_eq = structuredClone(defaults.manual_eq);
-    settings.eq_output_db = 0;
-    $("eq-output").value = 0;
-    buildBands(settings, eqChanged, player.ctx?.sampleRate || 48000);
-    eqChanged();
+    if (!settings || busy || restoring) return;
+    resetEq(player.original?.sampleRate || 48000);
 };
 eqSuggestions = wireEqSuggestions({
     button: $("suggest"), note: $("eq-note"),
@@ -795,11 +841,11 @@ document.addEventListener("drop", (event) => {
     if (!busy && ready) {
         if (document.body.classList.contains("studio-mode"))
             studio.load(event.dataTransfer.files[0]);
-        else loadFile(event.dataTransfer.files[0]);
+        else void addMasteringFiles(Array.from(event.dataTransfer.files));
     }
 });
 window.addEventListener("beforeunload", (event) => {
-    if (player.original || studio.loaded) {
+    if (player.original || studio.loaded || masteringQueue.length) {
         event.preventDefault();
         event.returnValue = "";
     }

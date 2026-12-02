@@ -42,6 +42,13 @@ fn interpolate(values: &[f64], valid: &[bool], frequency: f64) -> f64 {
     values[previous]
 }
 
+fn has_octave_support(valid: &[bool], frequency: f64) -> bool {
+    match BANDS.binary_search_by(|band| band.total_cmp(&frequency)) {
+        Ok(index) => valid[index],
+        Err(index) => index > 0 && index < BANDS.len() && valid[index - 1] && valid[index],
+    }
+}
+
 /// Pure, bounded suggestions: identical measurements, profile, and version produce identical bands.
 pub fn suggest(measurement: &Analysis, profile: &Value) -> Result<Vec<EqBand>> {
     Ok(proposal(measurement, profile)?.bands)
@@ -81,6 +88,7 @@ pub fn proposal(measurement: &Analysis, profile: &Value) -> Result<EqSuggestion>
     );
     let offset = percentile(&core, 0.5);
     let mut bands = default_eq();
+    let mut unsupported_centers = false;
     for band in &mut bands {
         if band.freq * 2_f64.sqrt() >= measurement.sample_rate as f64 * 0.49
             || band.freq >= measurement.spectrum.cutoff_hz.unwrap_or(f64::MAX)
@@ -88,14 +96,27 @@ pub fn proposal(measurement: &Analysis, profile: &Value) -> Result<EqSuggestion>
             band.on = false;
             continue;
         }
+        // Interpolating over a missing octave or extrapolating past the last
+        // measured octave can invent a boost. Leave that band flat unless the
+        // independent upper-treble detector has direct evidence for a cut.
+        if !has_octave_support(&measurement.valid, band.freq) {
+            unsupported_centers = true;
+            continue;
+        }
         let measured = interpolate(&measurement.measured_db, &measurement.valid, band.freq);
         let residual =
             (measured - interpolate(&target, &[true; 10], band.freq) - offset).clamp(-8., 8.);
-        let neighborhood =
-            (interpolate(&measurement.measured_db, &measurement.valid, band.freq / 2.)
-                + interpolate(&measurement.measured_db, &measurement.valid, band.freq * 2.))
+        let [low, high] = [band.freq / 2., band.freq * 2.];
+        let local = if has_octave_support(&measurement.valid, low)
+            && has_octave_support(&measurement.valid, high)
+        {
+            let neighborhood = (interpolate(&measurement.measured_db, &measurement.valid, low)
+                + interpolate(&measurement.measured_db, &measurement.valid, high))
                 * 0.5;
-        let local = (measured - neighborhood).clamp(-6., 6.);
+            (measured - neighborhood).clamp(-6., 6.)
+        } else {
+            0.
+        };
         let correction = -PROFILE_WEIGHT * residual - LOCAL_SHAPE_WEIGHT * local;
         let upper = if band.freq <= 120. || band.freq >= 8000. {
             1.0
@@ -111,6 +132,9 @@ pub fn proposal(measurement: &Analysis, profile: &Value) -> Result<EqSuggestion>
     }
     let high_frequency = measurement.spectrum.high_frequency.clone();
     let mut notes = vec!["Conservative, deterministic starting point with 25% tonal-profile influence. Inspect the curve, Apply it to audition, and adjust by ear.".into()];
+    if unsupported_centers {
+        notes.push("The general tonal curve leaves bands flat where adjacent octave measurements are unavailable.".into());
+    }
     if let Some(highs) = &high_frequency {
         notes.push(highs.note());
         if highs.excess_candidate && bands[6].on {
@@ -136,19 +160,20 @@ fn bound_combined_high_cut(bands: &mut [EqBand], sample_rate: u32) {
     // Quantize toward zero while easing overlapping cuts. The bounded iteration
     // reaches a flat negative branch, so the final response cannot exceed the cap.
     for _ in 0..16 {
+        let filters: Vec<_> = bands
+            .iter()
+            .filter(|band| band.on && band.gain != 0.)
+            .map(|band| super::biquad::from_band(band, sample_rate))
+            .collect();
         let minimum = (0..=96)
             .map(|i| {
                 let frequency = 10_000. * 2_f64.powf(i as f64 / 96.);
                 if frequency >= sample_rate as f64 * 0.49 {
                     return 0.;
                 }
-                bands
+                filters
                     .iter()
-                    .filter(|band| band.on)
-                    .map(|band| {
-                        super::biquad::from_band(band, sample_rate)
-                            .response_db(frequency, sample_rate)
-                    })
+                    .map(|filter| filter.response_db(frequency, sample_rate))
                     .sum::<f64>()
             })
             .fold(0., f64::min);
@@ -210,6 +235,28 @@ mod tests {
                 .iter()
                 .zip(flat)
                 .all(|(x, y)| (x.gain - y.gain).abs() <= 1.)
+        );
+    }
+
+    #[test]
+    fn an_unmeasured_octave_cannot_produce_a_tone_boost() {
+        let (mut a, mut p) = measurement();
+        p["tonal_db"] = serde_json::json!(vec![0.; 10]);
+        a.measured_db.fill(0.);
+        a.measured_db[7] = -12.;
+        a.measured_db[8] = -12.;
+        a.spectrum.high_frequency = None;
+        let supported = proposal(&a, &p).unwrap();
+        assert!(supported.bands[5].gain > 0.);
+        a.valid[8] = false;
+        let unsupported = proposal(&a, &p).unwrap();
+        assert_eq!(unsupported.bands[5].gain, 0.);
+        assert_eq!(unsupported.bands[6].gain, 0.);
+        assert!(
+            unsupported
+                .notes
+                .iter()
+                .any(|note| note.contains("adjacent octave"))
         );
     }
     #[test]

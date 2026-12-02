@@ -5,8 +5,8 @@ import { limitsSummary } from "../audio/import-validation.js";
 export function renderEngineGuidance({ server, remoteSource, localLimits }) {
     const text = (id, value) => { const node = document.getElementById(id); if (node) node.textContent = value; };
     text("processing-privacy-note", server
-        ? "One track at a time. New imports upload to the server for processing."
-        : "One track at a time. New imports process on this device.");
+        ? "Queue several files and open one at a time. A file uploads only when opened."
+        : "Queue several files and open one at a time. Audio stays on this device.");
     text("import-limits", server
         ? "Server: up to 1 hour per source · mono/stereo · 2 GiB upload and decoded admission. Tool, memory and storage limits apply."
         : localLimits ? limitsSummary(localLimits) : "Local: up to 15 minutes per track; available device memory may limit large tracks.");

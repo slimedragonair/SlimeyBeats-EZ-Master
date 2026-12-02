@@ -101,18 +101,19 @@
             </section>
             <button id="engine-report" hidden>Report an engine problem</button>
             <main class="workspace">
-                <aside class="library panel" aria-label="Your track">
+                <aside class="library panel" aria-label="Your mastering tracks">
                     <div class="eyebrow">✦ Your session</div>
                     <h2>Your sound. <br />Your space.</h2>
                     <p class="muted" id="processing-privacy-note">
                         One track at a time.<br />Local mastering keeps audio on your device.
                     </p>
                     <button id="add" class="primary wide">
-                        ＋ Add audio file</button
+                        ＋ Add audio files</button
                     ><input
                         id="file"
                         type="file"
                         accept="audio/*,.wav,.flac,.mp3,.m4a,.ogg,.aiff"
+                        multiple
                         hidden
                     />
                     <button id="demo" class="quiet wide">
@@ -143,6 +144,15 @@
                         <p id="filemeta" class="muted"></p>
                         <button id="clear" class="quiet">Remove track</button>
                     </div>
+                    <section id="mastering-queue" aria-label="Queued tracks" hidden>
+                        <span class="eyebrow" id="mastering-queue-count" aria-live="polite"></span>
+                        <p class="muted" id="mastering-queue-next"></p>
+                        <div class="mastering-queue-actions">
+                            <button id="mastering-open-next" class="primary">Open next track</button>
+                            <button id="mastering-skip-next" class="quiet">Skip next track</button>
+                        </div>
+                        <small class="muted">Export before moving on. Queued files stay in this tab.</small>
+                    </section>
                     <div class="library-art">
                         <img
                             src="assets/slimeybeats-dragon-portrait.png"

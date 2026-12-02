@@ -832,12 +832,11 @@
     .app-shell {
         padding-bottom: 165px;
     }
-    .library:has(.track-card:not([hidden])) > h2,
-    .library:has(.track-card:not([hidden])) > #add,
-    .library:has(.track-card:not([hidden])) > #demo {
+    .library:has(#track-card:not([hidden])) > h2,
+    .library:has(#track-card:not([hidden])) > #demo {
         display: none;
     }
-    .library:has(.track-card:not([hidden])) {
+    .library:has(#track-card:not([hidden])) {
         display: block;
         padding: 9px 12px;
     }

@@ -27,6 +27,7 @@ pub(super) fn app(ctx: &egui::Context) -> MasterCraftApp {
         root: PathBuf::new(),
         tracks: vec![],
         selected: None,
+        track_scope: Default::default(),
         busy: false,
         status: String::new(),
         progress: 0.,
@@ -93,6 +94,7 @@ pub(super) fn mastered(ctx: &egui::Context) -> MasterCraftApp {
         path: "fixture.wav".into(),
         status: "Preparing".into(),
         result: None,
+        eq: Default::default(),
         recovered_source: None,
     });
     app.selected = Some(0);

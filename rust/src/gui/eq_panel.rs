@@ -1,5 +1,5 @@
+use super::track_eq::TrackEq;
 use super::{app::MasterCraftApp, crystal_button, eq_curve, help, theme};
-use crate::config::default_eq;
 use eframe::egui::{self, RichText};
 
 pub fn show(app: &mut MasterCraftApp, ui: &mut egui::Ui, ctx: &egui::Context) {
@@ -70,12 +70,13 @@ fn preset_menu(app: &mut MasterCraftApp, ui: &mut egui::Ui) {
     if ui
         .button("Reset EQ")
         .on_hover_text(
-            "Restore flat bands and 0 dB output. Playback updates smoothly without re-mastering.",
+            "Restore flat bands, 0 dB output and default loudness compensation. Playback updates without re-mastering.",
         )
         .clicked()
     {
-        app.settings.manual_eq = default_eq();
-        app.settings.eq_output_db = 0.;
+        TrackEq::default().apply(&mut app.settings);
+        app.suggested_eq = None;
+        app.suggestion_note = None;
         app.eq_dirty = true;
         ui.close();
     }

@@ -175,9 +175,19 @@ pub(super) fn prepare_cancellable(
                 None => "Queued · analyze when ready",
             }
             .into();
+            let eq = track.eq.clone().unwrap_or_else(|| {
+                // Older snapshots only saved the active draft and each rendered revision.
+                result
+                    .as_ref()
+                    .and_then(|r| r.report.as_ref())
+                    .and_then(|report| super::track_eq::TrackEq::from_report(&report.configuration))
+                    .unwrap_or_default()
+            });
+            eq.validate()?;
             Ok(Track {
                 path: track.path.clone(),
                 status,
+                eq,
                 recovered_source: result.as_ref().map(|r| r.before.clone()),
                 result,
             })

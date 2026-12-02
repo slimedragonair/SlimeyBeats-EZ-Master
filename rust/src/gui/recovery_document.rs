@@ -33,6 +33,8 @@ pub(super) struct Document {
 pub(super) struct SavedTrack {
     pub path: PathBuf,
     pub result: Option<SavedResult>,
+    #[serde(default)]
+    pub eq: Option<super::track_eq::TrackEq>,
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

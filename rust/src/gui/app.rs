@@ -2,6 +2,7 @@ use super::{
     player::Player,
     plots::Waveform,
     theme,
+    track_eq::TrackEq,
     worker::{self, Event, TrackResult},
 };
 use crate::{
@@ -23,6 +24,7 @@ pub struct Track {
     pub path: PathBuf,
     pub status: String,
     pub result: Option<Arc<TrackResult>>,
+    pub(super) eq: TrackEq,
     /// Recovered immutable input remains usable if its original file moved.
     pub recovered_source: Option<Arc<audio::Audio>>,
 }
@@ -32,6 +34,12 @@ pub(super) enum JobKind {
     Master,
     Export,
     Suggest,
+}
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum TrackScope {
+    #[default]
+    Selected,
+    Queue,
 }
 pub struct MasterCraftApp {
     pub(super) recovery: super::recovery_state::RecoveryState,
@@ -45,6 +53,7 @@ pub struct MasterCraftApp {
     pub root: PathBuf,
     pub tracks: Vec<Track>,
     pub selected: Option<usize>,
+    pub(super) track_scope: TrackScope,
     pub busy: bool,
     pub status: String,
     pub progress: f32,
@@ -119,6 +128,7 @@ impl MasterCraftApp {
             .map_or_else(crate::paths::settings_file, |root| {
                 root.join("preferences/rust-settings.json")
             });
+        let explicit_eq = initial.as_ref().map(TrackEq::capture);
         let (mut settings, mut error) =
             super::desktop_preferences::load_mastering_settings(&settings_path, initial);
         if settings.out_dir == *"output" {
@@ -177,6 +187,7 @@ impl MasterCraftApp {
             root,
             tracks: vec![],
             selected: None,
+            track_scope: TrackScope::Selected,
             busy: false,
             status: "Ready for a new session".into(),
             progress: 0.,
@@ -206,8 +217,14 @@ impl MasterCraftApp {
             capture_workspace_scroll: None,
         };
         app.add_paths(files);
+        if let Some(eq) = explicit_eq {
+            eq.apply(&mut app.settings);
+            for track in &mut app.tracks {
+                track.eq = eq.clone();
+            }
+        }
         if auto_master && !app.tracks.is_empty() {
-            app.start(false, &cc.egui_ctx);
+            app.start_tracks(false, TrackScope::Queue, &cc.egui_ctx);
         }
         app
     }
@@ -286,12 +303,13 @@ impl MasterCraftApp {
                     path: file,
                     status: "Ready".into(),
                     result: None,
+                    eq: TrackEq::default(),
                     recovered_source: None,
                 });
             }
         }
         if self.selected.is_none() && !self.tracks.is_empty() {
-            self.selected = Some(0);
+            self.select_track(Some(0));
         }
     }
     pub fn pick_files(&mut self) {
@@ -320,6 +338,9 @@ impl MasterCraftApp {
         }
     }
     pub fn start(&mut self, analysis: bool, ctx: &egui::Context) {
+        self.start_tracks(analysis, self.track_scope, ctx);
+    }
+    fn start_tracks(&mut self, analysis: bool, scope: TrackScope, ctx: &egui::Context) {
         if self.busy || self.tracks.is_empty() {
             return;
         }
@@ -327,6 +348,11 @@ impl MasterCraftApp {
             self.error = Some(format!("{e:#}"));
             return;
         }
+        let files = self.batch_inputs(scope);
+        if files.is_empty() {
+            return;
+        }
+        let queue = files.len() > 1;
         self.busy = true;
         self.active_job = Some(if analysis {
             JobKind::Analyze
@@ -337,22 +363,13 @@ impl MasterCraftApp {
         self.cancel.store(false, Ordering::Relaxed);
         self.progress = 0.;
         self.player.stop();
-        self.status = if analysis {
-            "Analyzing queue"
-        } else {
-            "Mastering queue"
+        self.status = match (analysis, queue) {
+            (true, true) => "Analyzing queue",
+            (false, true) => "Mastering queue",
+            (true, false) => "Analyzing selected track",
+            (false, false) => "Mastering selected track",
         }
         .into();
-        let files = self
-            .tracks
-            .iter()
-            .enumerate()
-            .map(|(i, t)| worker::BatchInput {
-                index: i,
-                path: t.path.clone(),
-                audio: t.recovered_source.clone(),
-            })
-            .collect();
         worker::batch(
             files,
             self.settings.clone(),
@@ -362,6 +379,19 @@ impl MasterCraftApp {
             ctx.clone(),
             self.root.clone(),
         );
+    }
+    pub(super) fn batch_inputs(&self, scope: TrackScope) -> Vec<worker::BatchInput> {
+        self.tracks
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| scope == TrackScope::Queue || self.selected == Some(*i))
+            .map(|(i, track)| worker::BatchInput {
+                index: i,
+                path: track.path.clone(),
+                audio: track.recovered_source.clone(),
+                eq: self.track_eq(i),
+            })
+            .collect()
     }
     pub fn export_revision(&mut self, ctx: &egui::Context) {
         if let Some((i, result)) = self.current() {
