@@ -34,6 +34,12 @@ Native preview preparation shares the already measured automatic master when
 manual EQ is inactive and the output peak guard would make no change. Active
 EQ or required peak trim still uses the full render and verification path.
 
+A December 2, 2026 Windows release check ran two repetitions per build on
+three local stereo mixes (180–269 seconds). Master preview took 9–20% less
+time. All matched excerpts and corresponding WAV/MP3 deliveries were
+byte-identical before and after the shortcut. Analyze and Export were timed
+separately and did not receive an algorithm change.
+
 For a local quality check, the opt-in `mastering_quality_probe` example times
 decode, Analyze, native Master preview, and checked WAV 24-bit and MP3 exports.
 Pass a new output directory, a repetition count, and one or more local audio
