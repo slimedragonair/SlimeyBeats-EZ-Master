@@ -89,10 +89,15 @@ pub fn analyze(ctx: ContextData, source_id: String, suggest: bool) -> Result<Pro
     };
     ctx.check()?;
     let result = if suggest {
-        let proposal = mastercraft::dsp::eq_suggestion::proposal(&measured, &profile)?;
-        json!({"bands":proposal.bands,"notes":proposal.notes,"high_frequency":proposal.high_frequency,"applied":false,
+        let proposal = mastercraft::dsp::eq_suggestion::mastering_proposal(
+            &measured,
+            &profile,
+            &ctx.snapshot.settings.mode,
+        )?;
+        json!({"bands":proposal.bands,"notes":proposal.notes,"high_frequency":proposal.high_frequency,
+            "no_change":proposal.no_change,"combined_limit_db":proposal.combined_limit_db,"applied":false,
             "basis":if ctx.snapshot.master.is_some() {"master_before_manual_eq"} else {"original"},
-            "note":"Deterministic, conservative tonal suggestions. Applying them before listening is a provisional measurement-based edit, not an auditioned approval. A profile is not a quality score."})
+            "note":if proposal.no_change {"No change recommended. Keep the current EQ; do not apply these flat bands."} else {"Review the measured proposal before applying. A tonal profile is not a quality score."}})
     } else {
         analysis_summary(&measured)
     };

@@ -109,8 +109,9 @@ fn suggestion_worker_carries_all_proposal_notes_and_measures_the_immutable_pre_e
     let raw = tone(8000.);
     let analysis = crate::analysis::analyze(&before, &profile).unwrap();
     let measured = crate::analysis::analyze(&raw, &profile).unwrap();
-    let expected = crate::dsp::eq_suggestion::proposal(&measured, &profile).unwrap();
     let mut settings = Settings::default();
+    let expected =
+        crate::dsp::eq_suggestion::mastering_proposal(&measured, &profile, &settings.mode).unwrap();
     settings.manual_eq[2].gain = 2.75;
     let pending_eq = settings.manual_eq.clone();
     let result = Arc::new(TrackResult {
@@ -136,6 +137,7 @@ fn suggestion_worker_carries_all_proposal_notes_and_measures_the_immutable_pre_e
             assert!(Arc::ptr_eq(&proposal.source, &raw));
             assert_eq!(proposal.profile, settings.profile);
             assert_eq!(proposal.bands, expected.bands);
+            assert_eq!(proposal.no_change, expected.no_change);
             assert!(proposal.note.contains("automatic master"));
             assert!(!expected.notes.is_empty());
             for note in expected.notes {

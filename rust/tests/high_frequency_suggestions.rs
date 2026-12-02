@@ -245,6 +245,15 @@ fn sustained_boosted_treble_proposes_one_bounded_air_cut_at_each_supported_rate(
             serde_json::to_vec(&proposed.bands).unwrap(),
             serde_json::to_vec(&eq_suggestion::suggest(&measured, &profile()).unwrap()).unwrap()
         );
+        let gentle =
+            eq_suggestion::mastering_proposal(&measured, &profile(), "streaming_safe").unwrap();
+        assert!(!gentle.no_change && gentle.bands[6].gain < -0.5);
+        assert_eq!(gentle.combined_limit_db, Some(1.5));
+        for i in 0..=8192 {
+            let freq = i as f64 / 8192. * rate as f64 / 2.;
+            let db = response(&gentle.bands, rate, freq);
+            assert!(db.abs() <= 1.500001, "{rate}/{freq} Hz: {db} dB");
+        }
     }
 }
 

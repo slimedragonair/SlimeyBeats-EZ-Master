@@ -13,6 +13,8 @@ fn queued(app: &super::app::MasterCraftApp) -> SuggestedEq {
     SuggestedEq {
         source: current.raw.as_ref().unwrap_or(&current.before).clone(),
         profile: app.settings.profile.clone(),
+        mode: app.settings.mode.clone(),
+        no_change: false,
         bands,
         note: "Gentle upper-treble cut. This is a heuristic; compare by ear.".into(),
     }
@@ -55,7 +57,7 @@ fn queued_proposal_preserves_pending_eq_until_the_real_apply_button_is_clicked()
 
 #[test]
 fn cancellation_replacement_audio_and_profile_changes_reject_queued_proposals() {
-    for change in ["cancel", "source", "profile", "selection"] {
+    for change in ["cancel", "source", "profile", "mode", "selection"] {
         let ctx = egui::Context::default();
         let mut app = test_fixture::mastered(&ctx);
         app.poll();
@@ -65,6 +67,7 @@ fn cancellation_replacement_audio_and_profile_changes_reject_queued_proposals() 
         match change {
             "cancel" => app.cancel.store(true, Ordering::Relaxed),
             "profile" => app.settings.profile = "metal".into(),
+            "mode" => app.settings.mode = "loud".into(),
             "selection" => app.selected = None,
             _ => {
                 let mut replacement = app.current().unwrap().1.as_ref().clone();
@@ -77,4 +80,24 @@ fn cancellation_replacement_audio_and_profile_changes_reject_queued_proposals() 
         assert!(app.suggested_eq.is_none(), "{change}");
         assert_eq!(app.settings.manual_eq, before, "{change}");
     }
+}
+
+#[test]
+fn no_change_does_not_offer_to_reset_current_eq() {
+    let ctx = egui::Context::default();
+    theme::apply(&ctx);
+    let mut app = test_fixture::mastered(&ctx);
+    app.poll();
+    app.settings.manual_eq[3].gain = 2.75;
+    let mut proposal = queued(&app);
+    proposal.no_change = true;
+    proposal.bands = crate::config::default_eq();
+    proposal.note = "No change recommended. Your current EQ was kept.".into();
+    app.suggested_eq = Some(proposal.bands.clone());
+    app.tx.send(Event::Suggestion(0, proposal)).unwrap();
+    let paint = settled(&ctx, &mut app, egui::vec2(1100., 720.));
+    assert_eq!(app.settings.manual_eq[3].gain, 2.75);
+    assert!(app.suggested_eq.is_none());
+    assert!(paint.shapes.iter().any(|item| matches!(&item.shape,
+        egui::Shape::Text(text) if text.galley.text().contains("No change recommended"))));
 }

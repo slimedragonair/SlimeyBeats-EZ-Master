@@ -213,7 +213,11 @@ fn suggest_uses_shared_measurements_without_changing_audio_or_controls() {
     let response = f.call(f.request("suggest")).unwrap();
     let profile = mastercraft::profiles::builtin()["neutral"].clone();
     let measured = mastercraft::analysis::analyze(&f.audio, &profile).unwrap();
-    let expected = mastercraft::dsp::eq_suggestion::proposal(&measured, &profile).unwrap();
+    let expected =
+        mastercraft::dsp::eq_suggestion::mastering_proposal(&measured, &profile, "streaming_safe")
+            .unwrap();
+    assert_eq!(response["suggestion"]["no_change"], expected.no_change);
+    assert_eq!(response["suggestion"]["combined_limit_db"], 1.5);
     assert_eq!(response["suggestion"]["bands"], json!(expected.bands));
     assert_eq!(response["suggestion"]["notes"], json!(expected.notes));
     assert_eq!(

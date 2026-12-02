@@ -2,7 +2,7 @@ const DEFAULT_NOTE = "Suggestions are starting points, gently influenced by your
 
 function sameContext(a, b) {
     return a.source === b.source && a.original === b.original &&
-        a.trackRevision === b.trackRevision && a.eqRevision === b.eqRevision && a.profile === b.profile;
+        a.trackRevision === b.trackRevision && a.eqRevision === b.eqRevision && a.profile === b.profile && a.mode === b.mode;
 }
 
 function copyProposal(value) {
@@ -10,7 +10,9 @@ function copyProposal(value) {
         value.bands.some(band => !band || typeof band.on !== "boolean" ||
             ![band.freq, band.gain, band.q].every(Number.isFinite) ||
             !["bell", "low_shelf", "high_shelf", "low_cut", "high_cut"].includes(band.type)) ||
-        !Array.isArray(value.notes) || value.notes.some(note => typeof note !== "string"))
+        !Array.isArray(value.notes) || value.notes.some(note => typeof note !== "string") ||
+        (value.no_change !== undefined && typeof value.no_change !== "boolean") ||
+        (value.no_change && value.bands.some(band => band.on && (band.gain !== 0 || band.type.endsWith("_cut")))))
         throw new Error("The EQ suggestion could not be read.");
     return structuredClone(value);
 }
@@ -39,7 +41,7 @@ export function wireEqSuggestions({ button, note, details, explanation, getConte
         if (shownContext && !sameContext(shownContext, getContext())) {
             pending = null;
             appliedContext = null;
-            setNote("Your audio, profile or EQ changed. Suggest EQ again to review a new curve. Your current EQ was kept.");
+            setNote("Your audio, mastering direction or EQ changed. Suggest EQ again to review a new curve. Your current EQ was kept.");
             setExplanation(DEFAULT_NOTE);
         }
         const label = pending ? "Apply curve" : "✦ Suggest EQ";
@@ -89,12 +91,21 @@ export function wireEqSuggestions({ button, note, details, explanation, getConte
                 throw error;
             }
             if (!sameContext(context, getContext())) {
-                setNote("Your audio, profile or EQ changed while measuring. Suggest EQ again; your current EQ was kept.");
+                setNote("Your audio, mastering direction or EQ changed while measuring. Suggest EQ again; your current EQ was kept.");
+                return;
+            }
+            const basis = context.source === context.original ? "the original mix" : "the automatic master, before your EQ";
+            if (proposal.no_change) {
+                pending = null;
+                appliedContext = context;
+                setNote("No change recommended. Your current EQ was kept. Expand for why.");
+                setExplanation(`Measured ${basis}. ${proposal.notes.join(" ")}`);
+                sync();
+                onStatus("No change recommended. Your current EQ was kept.");
                 return;
             }
             pending = { context, proposal };
             appliedContext = null;
-            const basis = context.source === context.original ? "the original mix" : "the automatic master, before your EQ";
             setNote(`${summary(proposal)} Not applied; plot shows current EQ. Expand for why.`);
             setExplanation(`Proposed from ${basis}. ${proposal.notes.join(" ")} Apply curve replaces the current seven EQ bands. No audio is exported.`);
             sync();

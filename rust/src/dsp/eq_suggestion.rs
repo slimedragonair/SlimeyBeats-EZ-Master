@@ -8,6 +8,12 @@ use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+#[cfg(test)]
+#[path = "eq_suggestion_policy_tests.rs"]
+mod mastering_tests;
+#[path = "eq_suggestion_policy.rs"]
+mod policy;
+
 const PROFILE_WEIGHT: f64 = 0.25;
 const LOCAL_SHAPE_WEIGHT: f64 = 0.15;
 const MAX_MOVE_DB: f64 = 2.5;
@@ -22,6 +28,10 @@ pub struct EqSuggestion {
     pub bands: Vec<EqBand>,
     pub notes: Vec<String>,
     pub high_frequency: Option<HighFrequencySummary>,
+    #[serde(default)]
+    pub no_change: bool,
+    #[serde(default)]
+    pub combined_limit_db: Option<f64>,
 }
 
 fn interpolate(values: &[f64], valid: &[bool], frequency: f64) -> f64 {
@@ -56,6 +66,23 @@ pub fn suggest(measurement: &Analysis, profile: &Value) -> Result<Vec<EqBand>> {
 
 /// Additive explanation/evidence API; proposing never mutates audio or accepted EQ.
 pub fn proposal(measurement: &Analysis, profile: &Value) -> Result<EqSuggestion> {
+    build_proposal(measurement, profile, None)
+}
+
+/// Mastering requires measured evidence, and Gentler shares one limit across the curve.
+pub fn mastering_proposal(
+    measurement: &Analysis,
+    profile: &Value,
+    mastering_mode: &str,
+) -> Result<EqSuggestion> {
+    build_proposal(measurement, profile, Some(mastering_mode != "loud"))
+}
+
+fn build_proposal(
+    measurement: &Analysis,
+    profile: &Value,
+    gentle: Option<bool>,
+) -> Result<EqSuggestion> {
     ensure!(
         measurement.measured_db.len() == BANDS.len()
             && measurement.valid.len() == BANDS.len()
@@ -103,19 +130,27 @@ pub fn proposal(measurement: &Analysis, profile: &Value) -> Result<EqSuggestion>
             unsupported_centers = true;
             continue;
         }
-        let measured = interpolate(&measurement.measured_db, &measurement.valid, band.freq);
-        let residual =
-            (measured - interpolate(&target, &[true; 10], band.freq) - offset).clamp(-8., 8.);
-        let [low, high] = [band.freq / 2., band.freq * 2.];
-        let local = if has_octave_support(&measurement.valid, low)
-            && has_octave_support(&measurement.valid, high)
-        {
-            let neighborhood = (interpolate(&measurement.measured_db, &measurement.valid, low)
-                + interpolate(&measurement.measured_db, &measurement.valid, high))
-                * 0.5;
-            (measured - neighborhood).clamp(-6., 6.)
+        let (residual, local) = if gentle.is_some() {
+            let Some(evidence) = policy::measured_peak(band, measurement, &target, offset) else {
+                continue;
+            };
+            evidence
         } else {
-            0.
+            let measured = interpolate(&measurement.measured_db, &measurement.valid, band.freq);
+            let residual =
+                (measured - interpolate(&target, &[true; 10], band.freq) - offset).clamp(-8., 8.);
+            let [low, high] = [band.freq / 2., band.freq * 2.];
+            let local = if has_octave_support(&measurement.valid, low)
+                && has_octave_support(&measurement.valid, high)
+            {
+                let neighborhood = (interpolate(&measurement.measured_db, &measurement.valid, low)
+                    + interpolate(&measurement.measured_db, &measurement.valid, high))
+                    * 0.5;
+                (measured - neighborhood).clamp(-6., 6.)
+            } else {
+                0.
+            };
+            (residual, local)
         };
         let correction = -PROFILE_WEIGHT * residual - LOCAL_SHAPE_WEIGHT * local;
         let upper = if band.freq <= 120. || band.freq >= 8000. {
@@ -131,17 +166,40 @@ pub fn proposal(measurement: &Analysis, profile: &Value) -> Result<EqSuggestion>
         band.gain = (bounded / QUANTUM_DB).round() * QUANTUM_DB;
     }
     let high_frequency = measurement.spectrum.high_frequency.clone();
-    let mut notes = vec!["Conservative, deterministic starting point with 25% tonal-profile influence. Inspect the curve, Apply it to audition, and adjust by ear.".into()];
+    let air_cut = high_frequency
+        .as_ref()
+        .is_some_and(|highs| highs.excess_candidate && bands[6].on);
+    if let Some(highs) = high_frequency.as_ref().filter(|_| air_cut) {
+        // One air-band move: do not add a second cut to an existing correction.
+        bands[6].gain = bands[6].gain.min(highs.suggested_cut_db);
+    }
+    let combined_limit_db = if gentle == Some(true) {
+        policy::cap_gentle(&mut bands);
+        Some(policy::GENTLE_LIMIT_DB)
+    } else {
+        if air_cut {
+            bound_combined_high_cut(&mut bands, measurement.sample_rate);
+        }
+        None
+    };
+    let no_change = gentle.is_some() && bands.iter().all(|band| !band.on || band.gain == 0.);
+    let mut notes = vec![if no_change {
+        "No change recommended. The measurements do not show a strong enough local peak or sustained treble excess to justify EQ. Your current EQ was kept.".into()
+    } else if gentle.is_some() {
+        "Suggested cuts require a measured peak above both neighboring octaves, or sustained upper-treble evidence. Review by ear before applying.".into()
+    } else {
+        "Conservative, deterministic starting point with 25% tonal-profile influence. Inspect the curve, Apply it to audition, and adjust by ear.".into()
+    }];
+    if combined_limit_db.is_some() {
+        notes.push("Gentler limits the complete suggested curve to 1.5 dB of change. This limit does not restrict your manual EQ.".into());
+    }
     if unsupported_centers {
         notes.push("The general tonal curve leaves bands flat where adjacent octave measurements are unavailable.".into());
     }
     if let Some(highs) = &high_frequency {
         notes.push(highs.note());
-        if highs.excess_candidate && bands[6].on {
-            // One air-band move: do not add a second cut to an existing correction.
-            bands[6].gain = bands[6].gain.min(highs.suggested_cut_db);
-            bound_combined_high_cut(&mut bands, measurement.sample_rate);
-            notes.push(format!("Start with a {:.2} dB high shelf at 10 kHz. The complete proposed curve is limited to 3 dB of upper-treble attenuation. A shelf affects all sound in that region and cannot restore missing drum detail.", bands[6].gain));
+        if air_cut {
+            notes.push(format!("Proposed Air shelf: {:.2} dB at 10 kHz. A shelf affects all sound in that region and cannot restore missing drum detail.", bands[6].gain));
         }
         if highs.sampling_capped {
             notes.push("This is a bounded sample across the song; unsampled passages may differ. Frequency evidence does not identify a snare, hi-hat, or AI origin.".into());
@@ -153,6 +211,8 @@ pub fn proposal(measurement: &Analysis, profile: &Value) -> Result<EqSuggestion>
         bands,
         notes,
         high_frequency,
+        no_change,
+        combined_limit_db,
     })
 }
 

@@ -30,6 +30,8 @@ pub struct TrackResult {
 pub struct SuggestedEq {
     pub source: Arc<Audio>,
     pub profile: String,
+    pub mode: String,
+    pub no_change: bool,
     pub bands: Vec<crate::config::EqBand>,
     pub note: String,
 }
@@ -70,8 +72,12 @@ pub fn suggest_eq(
                 fallback = analysis::analyze(&source, &p)?;
                 &fallback
             };
-            let proposal = crate::dsp::eq_suggestion::proposal(measured, &p)?;
+            let proposal =
+                crate::dsp::eq_suggestion::mastering_proposal(measured, &p, &settings.mode)?;
             let summary = match &proposal.high_frequency {
+                _ if proposal.no_change => {
+                    "No change recommended. Your current EQ was kept.".into()
+                }
                 Some(highs) if highs.excess_candidate => format!(
                     "Possible excess at {:.0}–{:.1} kHz. Proposed Air cut: {:.2} dB. Heuristic; compare by ear.",
                     highs.band_low_hz / 1000.,
@@ -85,6 +91,8 @@ pub fn suggest_eq(
             Ok(SuggestedEq {
                 source,
                 profile: settings.profile.clone(),
+                mode: settings.mode.clone(),
+                no_change: proposal.no_change,
                 bands: proposal.bands,
                 note: format!(
                     "{summary}\nProposed from {} · {} starting point. {}",

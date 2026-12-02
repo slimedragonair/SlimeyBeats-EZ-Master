@@ -42,8 +42,11 @@ export class RemoteMastering {
         const proposal = result.suggestion || result.command?.result?.suggestion || result.command?.result;
         if (!Array.isArray(proposal?.bands) || proposal.bands.length !== 7)
             throw new Error("The server returned an invalid EQ suggestion. Current EQ was kept.");
+        if (settings.mode !== "loud" && proposal.combined_limit_db !== 1.5)
+            throw new Error("The server needs an update to provide capped Gentler suggestions. Existing EQ was kept.");
         return { bands: proposal.bands, notes: Array.isArray(proposal.notes) ? proposal.notes : [],
-            high_frequency: proposal.high_frequency ?? null };
+            high_frequency: proposal.high_frequency ?? null, no_change: proposal.no_change,
+            combined_limit_db: proposal.combined_limit_db };
     }
     async export(settings, format, bundle, name) {
         const signal = this.begin();

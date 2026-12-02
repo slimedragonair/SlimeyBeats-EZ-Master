@@ -11,7 +11,7 @@ pub fn show(app: &mut MasterCraftApp, ui: &mut egui::Ui, ctx: &egui::Context) {
         .unwrap_or(48000);
     ui.add_enabled_ui(!app.busy,|ui|{
         ui.horizontal_wrapped(|ui|{
-            let suggest = ui.add_enabled(result.is_some(),crystal_button::secondary("Suggest EQ")).on_hover_text("Propose small tone changes using the profile. Compare before applying: this is a deterministic rule-based starting point. Uses the automatic master if available, otherwise the original. Limits are per band; overlapping bands can add together. The bone-colored proposal leaves your current EQ unchanged until applied.");
+            let suggest = ui.add_enabled(result.is_some(),crystal_button::secondary("Suggest EQ")).on_hover_text("Propose cuts only where the measurements support them. Gentler limits the combined proposal to 1.5 dB. Suggest never changes your EQ by itself.");
             super::tour_spotlight::record(ui, super::tour_spotlight::Target::Eq, "Suggest EQ", &suggest);
             if suggest.clicked() { app.suggest_eq(ctx); }
             let tip=app.suggestion_note.as_deref().unwrap_or("Apply the proposed bands, then adjust any control. EQ changes are audible immediately during playback. No audio is exported.");

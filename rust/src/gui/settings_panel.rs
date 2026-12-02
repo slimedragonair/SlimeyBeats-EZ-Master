@@ -12,6 +12,7 @@ const SCROLL_BOTTOM_INSET: f32 = 10.;
 
 pub fn show(app: &mut MasterCraftApp, ui: &mut egui::Ui, ctx: &egui::Context) {
     let previous_profile = app.settings.profile.clone();
+    let previous_mode = app.settings.mode.clone();
     let direction_changed = app.mastering_direction_changed();
     ui.add_enabled_ui(!app.busy && !app.tracks.is_empty(), |ui| {
         let count = app.tracks.len();
@@ -170,7 +171,7 @@ pub fn show(app: &mut MasterCraftApp, ui: &mut egui::Ui, ctx: &egui::Context) {
             }
         });
     });
-    if app.settings.profile != previous_profile {
+    if app.settings.profile != previous_profile || app.settings.mode != previous_mode {
         app.suggested_eq = None;
         app.suggestion_note = None;
     }

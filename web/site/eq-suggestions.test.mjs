@@ -6,7 +6,7 @@ function fixture() {
     const bands = Array.from({ length: 7 }, (_, i) => ({ type: i === 6 ? "high_shelf" : "bell",
         freq: [50, 120, 300, 800, 2000, 5000, 10000][i], gain: i === 6 ? -1.25 : 0, q: 0.707, on: true }));
     const original = {}, source = {};
-    const context = { original, source, trackRevision: 1, eqRevision: 4, profile: "neutral" };
+    const context = { original, source, trackRevision: 1, eqRevision: 4, profile: "neutral", mode: "streaming_safe" };
     const settings = { manual_eq: structuredClone(bands), eq_output_db: 0.75, eq_hold_loudness: true };
     settings.manual_eq[2].gain = 2.75;
     const proposal = { bands, notes: ["Possible excess energy above 10 kHz; try a gentle cut.",
@@ -47,7 +47,7 @@ test("Suggest keeps pending EQ and source intact; the existing button explicitly
 
 test("source identity, same-source reload, profile and manual edits each invalidate unapplied proposals", async () => {
     for (const [key, value] of [["source", {}], ["original", {}], ["trackRevision", 2],
-        ["profile", "metal"], ["eqRevision", 5]]) {
+        ["profile", "metal"], ["eqRevision", 5], ["mode", "loud"]]) {
         const f = fixture(), before = structuredClone(f.settings);
         await f.button.onclick();
         f.context[key] = value;
@@ -57,6 +57,23 @@ test("source identity, same-source reload, profile and manual edits each invalid
         assert.deepEqual(f.settings, before, key);
         assert.equal(f.button.textContent, "✦ Suggest EQ");
     }
+});
+
+test("a weak result clears the proposal without offering to replace existing EQ", async () => {
+    const f = fixture(), before = structuredClone(f.settings);
+    f.request(async () => ({
+        ...f.proposal, no_change: true, combined_limit_db: 1.5, high_frequency: null,
+        notes: ["Evidence for correction is weak."],
+        bands: f.proposal.bands.map(band => ({ ...band, gain: 0 })),
+    }));
+    await f.button.onclick();
+    assert.match(f.note.textContent, /No change recommended/);
+    assert.match(f.explanation.textContent, /Evidence for correction is weak/);
+    assert.equal(f.button.textContent, "✦ Suggest EQ");
+    await f.button.onclick();
+    assert.equal(f.requests, 2);
+    assert.equal(f.applies, 0);
+    assert.deepEqual(f.settings, before);
 });
 
 test("metadata from an applied curve is cleared when later edits change its context", async () => {

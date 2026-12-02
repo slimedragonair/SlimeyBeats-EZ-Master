@@ -174,15 +174,16 @@ impl MasterCraftApp {
                         .filter(|(selected, _)| *selected == index)
                         .map(|(_, result)| result.raw.as_ref().unwrap_or(&result.before).clone());
                     if proposal.profile == self.settings.profile
+                        && proposal.mode == self.settings.mode
                         && current_source
                             .as_ref()
                             .is_some_and(|source| Arc::ptr_eq(source, &proposal.source))
                     {
-                        self.suggested_eq = Some(proposal.bands);
+                        self.suggested_eq = (!proposal.no_change).then_some(proposal.bands);
                         self.suggestion_note = Some(proposal.note);
                     } else {
                         self.error = Some(
-                            "Audio or profile changed. Run Suggest EQ again; your current EQ was kept.".into(),
+                            "Audio or mastering direction changed. Run Suggest EQ again; your current EQ was kept.".into(),
                         );
                     }
                 }

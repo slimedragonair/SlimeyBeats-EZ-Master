@@ -30,6 +30,25 @@ without supporting octave measurements. The upper-treble detector can still
 propose a bounded cut from direct evidence. Applying a proposal remains
 explicit, and the algorithm does not infer instruments or restore missing detail.
 
+In the mastering workspace, **No change recommended** means the automatic master
+(or original mix if there is no master) did not show enough evidence to
+justify a cut. A profile difference on its own does not qualify: the measured
+region needs a peak above both neighboring octaves, or the separate detector
+needs sustained or repeated upper-treble evidence. A no-change result keeps
+the current EQ and has no **Apply curve** action. It does not certify the mix.
+**Gentler** caps the entire proposed curve at **1.5 dB**. **Louder** still
+requires evidence, with the original per-band and upper-treble safeguards.
+These rules apply to mastering suggestions; manual EQ and Studio's scoped EQ
+remain separate. For integrations, `no_change: true` means keep current EQ,
+not apply the compatibility array of flat bands. Older server builds without a
+capped proposal are refused in Gentler mode; local suggestions still work.
+
+The December 2, 2026 retest found no change on all five finished-mix candidates
+and on the original contrast track. A deliberately boosted copy of a real mix
+still triggered a 1.5 dB correction. Full-spectrum tests also checked
+overlapping bands and sustained treble controls at 32–96 kHz. This qualifies the
+tested decisions and cap, without establishing a listening preference.
+
 Native preview preparation shares the already measured automatic master when
 manual EQ is inactive and the output peak guard would make no change. Active
 EQ or required peak trim still uses the full render and verification path.

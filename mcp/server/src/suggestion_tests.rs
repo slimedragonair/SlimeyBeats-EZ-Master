@@ -65,9 +65,10 @@ fn detailed_suggestion_retains_legacy_bands_and_leaves_the_session_unchanged() {
     let engine = ctx.engine.clone();
     let before = engine.session().unwrap();
     let measured = analysis::analyze(&input, &mastercraft::profiles::builtin()["neutral"]).unwrap();
-    let expected = mastercraft::dsp::eq_suggestion::proposal(
+    let expected = mastercraft::dsp::eq_suggestion::mastering_proposal(
         &measured,
         &mastercraft::profiles::builtin()["neutral"],
+        &ctx.snapshot.settings.mode,
     )
     .unwrap();
     let product = analyze(ctx, "current-source".into(), true).unwrap();
@@ -79,6 +80,8 @@ fn detailed_suggestion_retains_legacy_bands_and_leaves_the_session_unchanged() {
     );
     assert_eq!(product.result["basis"], "original");
     assert_eq!(product.result["applied"], false);
+    assert_eq!(product.result["no_change"], expected.no_change);
+    assert_eq!(product.result["combined_limit_db"], 1.5);
     assert!(matches!(product.change, Change::None));
     assert_eq!(engine.session().unwrap(), before);
     assert_eq!(input.samples, samples);
@@ -102,8 +105,12 @@ fn detailed_suggestion_uses_cached_pre_eq_master_without_publishing_a_revision()
         false
     })
     .unwrap();
-    let expected =
-        mastercraft::dsp::eq_suggestion::proposal(&prepared.raw_analysis, &profile).unwrap();
+    let expected = mastercraft::dsp::eq_suggestion::mastering_proposal(
+        &prepared.raw_analysis,
+        &profile,
+        &settings.mode,
+    )
+    .unwrap();
     let raw_before = prepared.raw.samples.clone();
     let raw_pointer = prepared.raw.clone();
     let file = tempfile::NamedTempFile::new_in(root.path())

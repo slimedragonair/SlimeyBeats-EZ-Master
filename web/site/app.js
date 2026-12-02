@@ -682,7 +682,7 @@ eqSuggestions = wireEqSuggestions({
     button: $("suggest"), note: $("eq-note"),
     details: $("eq-suggestion-details"), explanation: $("eq-suggestion-notes"),
     getContext: () => ({ source: player.master || player.original, original: player.original,
-        trackRevision, eqRevision: revision, profile: settings?.profile }),
+        trackRevision, eqRevision: revision, profile: settings?.profile, mode: settings?.mode }),
     request: async ensureCurrent => {
         if (serverProcessing.enabled || player.isRemote) await ensureRemoteSource(ensureCurrent);
         return serverProcessing.enabled || player.isRemote ? await remoteMastering.suggest(settings)

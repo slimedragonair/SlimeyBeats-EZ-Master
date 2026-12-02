@@ -93,7 +93,7 @@ class HighFrequencyContractTests(unittest.TestCase):
                     "notes": ["private native path /private/source.wav"], "path": "/private/worker"}
         before = deepcopy(proposal)
         clean = suggestion(proposal, raw)
-        self.assertEqual(set(clean), {"bands", "notes", "high_frequency"})
+        self.assertEqual(set(clean), {"bands", "notes", "high_frequency", "no_change", "combined_limit_db"})
         self.assertEqual(clean["bands"], proposal["bands"])
         self.assertEqual(clean["high_frequency"], high_frequency)
         self.assertTrue(all(isinstance(note, str) for note in clean["notes"]))
@@ -103,6 +103,21 @@ class HighFrequencyContractTests(unittest.TestCase):
         legacy = suggestion({"bands": bands()}, raw)
         self.assertIsNone(legacy["high_frequency"])
         self.assertIn("unavailable", " ".join(legacy["notes"]))
+
+    def test_no_change_and_gentler_metadata_cannot_make_an_active_or_oversized_curve_safe(self):
+        raw = reference_analysis()
+        flat = [dict(band, gain=0) for band in bands()]
+        clean = suggestion({"bands": flat, "no_change": True, "combined_limit_db": 1.5}, raw)
+        self.assertTrue(clean["no_change"])
+        self.assertIn("No change recommended", clean["notes"][0])
+        cut = deepcopy(flat)
+        cut[4]["gain"] = -1.5
+        self.assertEqual(suggestion({"bands": cut, "combined_limit_db": 1.5}, raw)["combined_limit_db"], 1.5)
+        with self.assertRaises(ProcessingError):
+            suggestion({"bands": cut, "no_change": True}, raw)
+        cut[5]["gain"] = -0.5
+        with self.assertRaises(ProcessingError):
+            suggestion({"bands": cut, "combined_limit_db": 1.5}, raw)
 
     def test_invalid_suggestion_evidence_and_bands_never_fall_back_to_a_valid_proposal(self):
         for proposal in ({"bands": bands()[:-1]}, {"bands": bands(), "high_frequency": {}},

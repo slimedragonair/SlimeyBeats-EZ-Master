@@ -36,14 +36,14 @@ impl Session {
         // when forming the curve. The delivery report changes after export, so
         // store the measurements for the immutable pre-EQ master separately.
         if let Some(measurement) = &self.raw_measurement {
-            return eq_suggestion::proposal(measurement, &p);
+            return eq_suggestion::mastering_proposal(measurement, &p, &s.mode);
         }
         if self.input_measurement.get().is_none() {
             let _ = self
                 .input_measurement
                 .set(analysis::analyze(&self.input, &p)?);
         }
-        eq_suggestion::proposal(self.input_measurement.get().unwrap(), &p)
+        eq_suggestion::mastering_proposal(self.input_measurement.get().unwrap(), &p, &s.mode)
     }
 
     fn export_source(&self) -> anyhow::Result<&Audio> {
@@ -171,12 +171,7 @@ impl Session {
 
     pub fn suggest_detailed(&self, json: &str) -> Result<String, JsValue> {
         let proposal = self.eq_proposal(json).map_err(failure)?;
-        serde_json::to_string(&serde_json::json!({
-            "bands": proposal.bands,
-            "notes": proposal.notes,
-            "high_frequency": proposal.high_frequency,
-        }))
-        .map_err(failure)
+        serde_json::to_string(&proposal).map_err(failure)
     }
 
     pub fn export_wav(&mut self, json: &str, format: &str) -> Result<Vec<u8>, JsValue> {

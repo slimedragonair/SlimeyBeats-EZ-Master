@@ -365,16 +365,18 @@ fn numeric_metadata_and_exact_pcm_can_be_readopted_for_recovery() {
 #[test]
 fn suggestions_measure_adopted_master_instead_of_original() {
     let (mut session, raw) = fixture();
-    let before = session.suggest("{}").unwrap();
+    let original = session.input.clone();
     session.adopt_master(raw, "{}", "{}").unwrap();
     let profile = profile("neutral").unwrap();
     let measurement = analysis::analyze(session.raw.as_ref().unwrap(), &profile).unwrap();
-    let expected = eq_suggestion::suggest(&measurement, &profile).unwrap();
+    let expected =
+        eq_suggestion::mastering_proposal(&measurement, &profile, "streaming_safe").unwrap();
+    let original_measurement = analysis::analyze(&original, &profile).unwrap();
+    assert_ne!(original_measurement.measured_db, measurement.measured_db);
     assert_eq!(
-        serde_json::from_str::<Value>(&session.suggest("{}").unwrap()).unwrap(),
+        serde_json::from_str::<Value>(&session.suggest_detailed("{}").unwrap()).unwrap(),
         json!(expected)
     );
-    assert_ne!(session.suggest("{}").unwrap(), before);
 }
 
 #[test]

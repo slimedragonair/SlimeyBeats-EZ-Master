@@ -125,6 +125,8 @@ mod tests {
                 bands: bands.clone(),
                 notes: vec![],
                 high_frequency: None,
+                no_change: false,
+                combined_limit_db: None,
             });
             let mut output = ctx.run_ui(
                 egui::RawInput {

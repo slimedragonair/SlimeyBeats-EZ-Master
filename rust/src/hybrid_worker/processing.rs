@@ -47,8 +47,10 @@ pub fn single(
         Operation::Suggest => {
             let measured = analysis::analyze(&audio, &profile)?;
             reference::validate(&measured, &request.limits)?;
-            result.suggestion = Some(mastercraft::dsp::eq_suggestion::proposal(
-                &measured, &profile,
+            result.suggestion = Some(mastercraft::dsp::eq_suggestion::mastering_proposal(
+                &measured,
+                &profile,
+                &settings.mode,
             )?);
             result.analysis = Some(measured);
         }

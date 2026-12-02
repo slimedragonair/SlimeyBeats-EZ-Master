@@ -11,7 +11,8 @@ test("remote suggestions preserve detailed evidence and use the pre-EQ master", 
     const remote = new RemoteMastering();
     remote.original = { id: "original" };
     remote.master = { id: "master" };
-    const proposal = { bands, notes: ["Review before applying."], high_frequency: { version: 1 } };
+    const proposal = { bands, notes: ["Weak evidence."], high_frequency: { version: 1 },
+        no_change: true, combined_limit_db: 1.5 };
     const before = structuredClone(proposal), requests = [];
     remote.project.command = async (...args) => { requests.push(args); return { command: { result: proposal } }; };
     const result = await remote.suggest({ profile: "neutral" });
@@ -33,7 +34,9 @@ test("legacy and wrapped remote proposals normalize to the detailed contract", a
             assert.equal(request.audio_id, "original");
             return response;
         };
-        assert.deepEqual(await remote.suggest({}), { bands, notes: [], high_frequency: null });
+        await assert.rejects(remote.suggest({}), /server needs an update/);
+        assert.deepEqual(await remote.suggest({ mode: "loud" }), {
+            bands, notes: [], high_frequency: null, no_change: undefined, combined_limit_db: undefined });
     }
 });
 

@@ -33,11 +33,14 @@ fn check(session: &Session) {
         &profile("neutral").unwrap(),
     )
     .unwrap();
-    let proposal = eq_suggestion::proposal(&measurement, &profile("neutral").unwrap()).unwrap();
-    assert_eq!(
-        detailed,
-        json!({"bands": proposal.bands, "notes": proposal.notes, "high_frequency": proposal.high_frequency})
-    );
+    let proposal = eq_suggestion::mastering_proposal(
+        &measurement,
+        &profile("neutral").unwrap(),
+        "streaming_safe",
+    )
+    .unwrap();
+    assert_eq!(detailed, json!(proposal));
+    assert_eq!(detailed["combined_limit_db"], 1.5);
     assert_eq!(legacy, detailed["bands"]);
     assert!(legacy.is_array());
     assert_eq!(legacy.as_array().unwrap().len(), 7);
