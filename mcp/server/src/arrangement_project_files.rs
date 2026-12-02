@@ -49,18 +49,15 @@ pub struct Reservation {
 }
 
 fn no_link(metadata: &fs::Metadata) -> bool {
-    if metadata.file_type().is_symlink() {
-        return false;
-    }
+    let ordinary = !metadata.file_type().is_symlink();
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;
         const REPARSE_POINT: u32 = 0x400;
-        if metadata.file_attributes() & REPARSE_POINT != 0 {
-            return false;
-        }
+        ordinary && metadata.file_attributes() & REPARSE_POINT == 0
     }
-    true
+    #[cfg(not(windows))]
+    ordinary
 }
 
 /// Every component below the configured canonical output root must be ordinary.
