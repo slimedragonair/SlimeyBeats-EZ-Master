@@ -19,6 +19,21 @@ export function timingEdits(model, draft) {
     return [trim, { kind: "move_clip", clip_id: entry.clip.id, lane_id: draft.lane, start_frame: start }];
 }
 
+export function trimWithinClip(clip, start, end) {
+    frameNumber(start); frameNumber(end);
+    if (start < clip.start_frame || end > clip.end_frame) throw new Error("Keep both times within the selected clip.");
+    if (start >= end) throw new Error("The end must be after the start.");
+    if (start === clip.start_frame && end === clip.end_frame) return null;
+    return { kind: "trim_clip", clip_id: clip.id, start_frame: start,
+        source_start_frame: frameNumber(clip.source_start_frame + (start - clip.start_frame)), end_frame: end };
+}
+
+export function splitClipEdit(clip, at, newId) {
+    frameNumber(at);
+    if (at <= clip.start_frame || at >= clip.end_frame) throw new Error("Choose a split time inside the clip, between its start and end.");
+    return { kind: "split_clip", clip_id: clip.id, at_frame: at, new_clip_id: newId };
+}
+
 export function clipLevelEdits(model, draft) {
     const clip = model.clip()?.clip;
     if (!clip) throw new Error("Select a clip first.");

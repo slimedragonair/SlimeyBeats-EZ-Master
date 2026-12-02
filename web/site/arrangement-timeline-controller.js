@@ -1,5 +1,5 @@
 import { arrangementTimelineTemplate } from "./arrangement-timeline-template.js";
-import { ArrangementTimelineState, frameSeconds } from "./arrangement-timeline-state.js";
+import { ArrangementTimelineState, frameSeconds, trackLabel } from "./arrangement-timeline-state.js";
 import { createArrangementTimelineView } from "./arrangement-timeline-view.js";
 import { wireArrangementTimelineInteraction } from "./arrangement-timeline-interaction.js";
 import { wireArrangementInspector } from "./arrangement-timeline-inspector.js";
@@ -7,6 +7,9 @@ import { wireArrangementImport } from "./arrangement-timeline-import.js";
 import { wireArrangementEq } from "./arrangement-timeline-eq.js";
 import { wireArrangementProject } from "./arrangement-timeline-project.js";
 import { setText } from "./arrangement-timeline-fields.js";
+import { wireArrangementTrackPicker } from "./arrangement-track-picker.js";
+import { wireArrangementClipMove } from "./arrangement-clip-move.js";
+import { wireArrangementClipActions } from "./arrangement-clip-actions.js";
 
 const MAX_ENVELOPES = 256;
 const MAX_ENVELOPE_REQUESTS = 4;
@@ -20,6 +23,7 @@ export function createArrangementTimeline(host, {
     const $ = name => host.querySelector(`[data-arr="${name}"]`), model = new ArrangementTimelineState();
     const envelopes = new Map(), pendingEnvelopes = new Map();
     const envelopeLru = [];
+    let pendingFocus = null;
     let snapshot = { revision: 0, arrangement: null, assets: [], history: {}, capabilities: {} };
     let busy = false, disposed = false, active = false, exposed = false, generation = 0, abort, previewCurrent = false, frame, envelopeWindow = "", refreshQueued = false, transport = null, libraryGeneration = 0;
     function state() { return { ...snapshot, job_busy: busy, busy: busy || !isEditable(), preview_current: previewCurrent, playable: exposed && usable() && isEditable() }; }
@@ -41,7 +45,7 @@ export function createArrangementTimeline(host, {
         if (replaceProject) { model.reset(); ++libraryGeneration; envelopes.clear(); envelopeLru.length = 0; }
         model.configure(value.arrangement, value.revision, value.assets);
         snapshot = value; previewCurrent = false;
-        if (replaceProject) { inspector.reset(); importer.reset(); eq.reset(); }
+        if (replaceProject) { inspector.reset(); importer.reset(); eq.reset(); closeDialogs(); }
     }
     async function preview(token) {
         const expected = snapshot.revision, source = await adapter.previewSource({ expectedRevision: expected, signal: abort?.signal });
@@ -65,7 +69,7 @@ export function createArrangementTimeline(host, {
         if (busy || disposed) return false;
         if (exposed && !isEditable()) { notice("This local arrangement is kept. Turn Server Off to continue editing it."); return false; }
         busy = true; abort = new AbortController(); const token = ++generation;
-        notice(label);
+        if (label) notice(label);
         try { sync(); onState(state()); return await action(abort.signal, token); }
         catch (error) {
             if (!disposed && token === generation && error.name !== "AbortError") notice(error.message || String(error), true);
@@ -100,7 +104,7 @@ export function createArrangementTimeline(host, {
     function refresh() {
         if (disposed) return Promise.resolve(false);
         if (busy) { refreshQueued = true; return Promise.resolve(false); }
-        return run("Checking the arrangement preview…", async (signal, token) => {
+        return run(null, async (signal, token) => {
             const value = await adapter.read({ signal });
             const previous = snapshot.preview, next = value.preview;
             if (value.revision === snapshot.revision && previous?.identity === next?.identity &&
@@ -140,8 +144,25 @@ export function createArrangementTimeline(host, {
     function repaint(reveal = false) {
         sync(); if (reveal) view.reveal(model.selectedLane);
     }
+    function restoreActionFocus(name = pendingFocus) {
+        if (!active || disposed || !name) return;
+        pendingFocus = name;
+        const button = $(name);
+        if (button.disabled || refreshQueued) return;
+        pendingFocus = null;
+        button.focus({ preventScroll: true });
+    }
+    function chooseTrack(id) {
+        if (!model.selectLane(id)) return;
+        const lane = model.lane();
+        if (!model.selectedClip && lane?.clips.length === 1) model.selectClip(lane.clips[0].id);
+    }
+    function revealClip(id) {
+        if (!model.selectClip(id)) return;
+        model.revealClip(id); repaint(true);
+    }
     const view = createArrangementTimelineView(host, { getEnvelope,
-        selectLane: id => { if (!busy) { model.selectLane(id); repaint(); } },
+        selectLane: id => { if (!busy) { chooseTrack(id); repaint(); } },
         selectClip: id => { if (!busy) { model.selectClip(id); repaint(); } },
         toggleLane: (id, field) => {
             const lane = model.lane(id);
@@ -158,11 +179,29 @@ export function createArrangementTimeline(host, {
     });
     const importer = wireArrangementImport(host, {
         getState: state, notice,
+        afterAdd(restoreFocus) {
+            if (!active || !model.lanes.length) return;
+            $("edit-strip").scrollIntoView({ block: "nearest" });
+            if (restoreFocus) restoreActionFocus("browse-tracks");
+        },
         review: (files, options) => run("Reviewing tracks to add…", signal => adapter.reviewImport(files, { ...options, signal })),
         add: (review, selection) => {
             const expectedRevision = snapshot.revision;
-            return run("Adding the selected tracks…", async (signal, token) =>
-                adopt(await adapter.addImport(review, selection, { expectedRevision, signal }), token));
+            const previous = new Set(model.lanes.map(lane => lane.id));
+            return run("Adding the selected tracks…", async (signal, token) => {
+                const accepted = await adopt(await adapter.addImport(review, selection, { expectedRevision, signal }), token);
+                if (accepted && !disposed && token === generation) {
+                    const added = model.lanes.find(lane => !previous.has(lane.id));
+                    if (added) {
+                        chooseTrack(added.id); model.revealClip(model.selectedClip); repaint(true);
+                        if (previewCurrent) {
+                            const count = model.lanes.length - previous.size;
+                            notice(`Added ${count} ${count === 1 ? "track" : "tracks"}. The first new track is selected.`);
+                        }
+                    }
+                }
+                return accepted;
+            });
         },
         discard: review => run("Discarding the pending track selection…", async signal => {
             if (typeof adapter.discardImport !== "function") throw new Error("The adapter cannot clear this pending import yet. Existing tracks are kept.");
@@ -172,6 +211,24 @@ export function createArrangementTimeline(host, {
     const userRun = (label, action) => exposed && usable() ? run(label, action) : Promise.resolve(false);
     const eq = wireArrangementEq(host, { model: () => model, getState: state, adapter, defaults, command, run: userRun, repaint, notice });
     const project = wireArrangementProject(host, { adapter, getState: state, run: userRun, adopt, pause: () => transport?.pause(), notice });
+    const lockedEditing = () => busy || !exposed || !usable() || !isEditable();
+    const picker = wireArrangementTrackPicker(host, { model: () => model, locked: lockedEditing,
+        restoreFocus: () => restoreActionFocus("browse-tracks"),
+        selectLane: id => { chooseTrack(id); model.revealClip(model.selectedClip); repaint(true); },
+        selectClip: revealClip,
+        reorder: async direction => {
+            const id = model.selectedLane;
+            await inspector.action("lane-" + direction);
+            view.reveal(id);
+        },
+    });
+    const mover = wireArrangementClipMove(host, { model: () => model, locked: lockedEditing, position: () => position?.(),
+        command, reveal: revealClip, status: () => $("status").textContent,
+        restoreFocus: () => restoreActionFocus("move-clip") });
+    const clipActions = wireArrangementClipActions(host, { model: () => model, locked: lockedEditing, position: () => position?.(),
+        command, reveal: revealClip, status: () => $("status").textContent,
+        restoreFocus: () => restoreActionFocus(model.clip() ? "clip-actions" : "browse-tracks") });
+    function closeDialogs() { picker.close(); mover.close(); clipActions.close(); }
     function sync() {
         if (disposed) return;
         const available = exposed && usable(); $("workspace").hidden = !available;
@@ -184,11 +241,23 @@ export function createArrangementTimeline(host, {
         $("undo").disabled = locked || !available || !snapshot.history?.can_undo;
         $("redo").disabled = locked || !available || !snapshot.history?.can_redo;
         $("fit-selection").disabled = !model.hasRange && !model.clip();
-        setText($("undo"), snapshot.history?.undo_label ? `Undo ${snapshot.history.undo_label}` : "Undo");
-        setText($("redo"), snapshot.history?.redo_label ? `Redo ${snapshot.history.redo_label}` : "Redo");
+        for (const action of ["undo", "redo"]) {
+            const label = snapshot.history?.[`${action}_label`];
+            const description = $(action).textContent + (label ? ` ${label}` : "");
+            $(action).title = description; $(action).setAttribute("aria-label", description);
+        }
+        const entry = model.clip(), lane = model.lane();
+        $("edit-strip").hidden = $("timeline-content").hidden = !model.lanes.length;
+        $("browse-tracks").disabled = locked || !available;
+        $("move-clip").disabled = $("clip-actions").disabled = locked || !available || !entry;
+        const selection = lane ? trackLabel(lane, model.lanes.indexOf(lane)) : "Choose a track or clip";
+        const clipName = entry && (entry.clip.name || model.sourceNames.get(entry.clip.source_id));
+        const selectedLabel = clipName && clipName !== lane?.name ? `${selection} / ${clipName}` : selection;
+        setText($("edit-selected"), selectedLabel); $("edit-selected").title = selectedLabel;
         setText($("selection"), model.hasRange ? `Selection ${frameSeconds(model.start, model.rate)}–${frameSeconds(model.end, model.rate)} s · frames ${model.start}–${model.end}, end exclusive`
-            : "No time range selected. Choose a clip or drag a range.");
-        view.sync(model, { assets: snapshot.assets, busy: locked }); inspector.sync(); importer.sync(); eq.sync(); project.sync();
+            : "No time range selected.");
+        view.sync(model, { assets: snapshot.assets, busy: locked }); inspector.sync(); importer.sync(); eq.sync(); project.sync(); picker.sync(); mover.sync(); clipActions.sync();
+        restoreActionFocus();
     }
     for (const mode of ["move", "select"]) $("mode-" + mode).onclick = () => { if (!busy) { interaction.cancel(); model.mode = mode; sync(); } };
     const navigation = { fit: () => model.fit(), "fit-selection": () => model.fitSelection(), "zoom-in": () => model.zoom(0.5), "zoom-out": () => model.zoom(2), earlier: () => model.pan(-1), later: () => model.pan(1) };
@@ -214,7 +283,7 @@ export function createArrangementTimeline(host, {
                 await preview(token); exposed = true; sync(); return true;
             });
         },
-        activate(value) { active = !!value; cancelAnimationFrame(frame); if (active) { sync(); frame = requestAnimationFrame(tick); } else { interaction.cancel(); transport?.pause(); } },
+        activate(value) { active = !!value; cancelAnimationFrame(frame); if (active) { sync(); frame = requestAnimationFrame(tick); } else { pendingFocus = null; interaction.cancel(); closeDialogs(); transport?.pause(); } },
         sync,
         captureUi() {
             interaction.cancel();
@@ -247,6 +316,6 @@ export function createArrangementTimeline(host, {
         ready: () => exposed && usable(),
         metrics: () => ({ ...view.metrics(), cached_envelopes: envelopes.size, pending_envelopes: pendingEnvelopes.size }),
         dispose() { disposed = true; active = false; ++generation; abort?.abort(); transport?.pause(); cancelAnimationFrame(frame);
-            interaction.dispose(); inspector.dispose(); importer.dispose(); view.dispose(); eq.dispose(); envelopes.clear(); pendingEnvelopes.clear(); host.replaceChildren(); },
+            interaction.dispose(); closeDialogs(); inspector.dispose(); importer.dispose(); view.dispose(); eq.dispose(); envelopes.clear(); pendingEnvelopes.clear(); host.replaceChildren(); },
     };
 }

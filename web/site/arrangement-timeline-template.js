@@ -1,3 +1,6 @@
+import { arrangementEditDialogs, arrangementEditStrip } from "./arrangement-editing-template.js";
+import { arrangementClipActionsTemplate } from "./arrangement-clip-actions-template.js";
+
 export const arrangementTimelineTemplate = `
 <section class="arrangement-timeline" data-arr="workspace" aria-label="Multitrack arrangement" hidden>
  <header class="arr-heading"><div><h3>Arrange your tracks</h3><p data-arr="layout" class="small"></p></div>
@@ -7,7 +10,6 @@ export const arrangementTimelineTemplate = `
  <input data-arr="zip" type="file" accept=".zip,application/zip" hidden>
  <p data-arr="status" class="arr-status" role="status" aria-live="polite">Add tracks to begin. Source audio stays intact.</p>
  <p data-arr="server-buffering" class="small" hidden>Server preview is buffered. Applied edits may take a few seconds to reach the audio.</p>
- <p data-arr="persistence-note" class="small">Keep this page open to retain your arrangement. Legacy recovery copies do not include these tracks; project saving is not available yet.</p>
  <details data-arr="file-actions" hidden><summary>Save, export &amp; open</summary>
  <div data-arr="project-actions" class="arr-actions" hidden><button type="button" data-arr="project-save">Save project</button><button type="button" data-arr="project-open">Open project</button><span class="small">Project ZIP keeps applied edits, source assets and Undo history.</span></div>
  <input data-arr="project-file" type="file" accept=".zip,application/zip" hidden>
@@ -17,25 +19,34 @@ export const arrangementTimelineTemplate = `
  <section data-arr="import-review" class="arr-import" aria-label="Review tracks to add" hidden>
   <h4>Review your tracks</h4><p data-arr="import-summary" class="small"></p>
   <div class="arr-actions"><button type="button" data-arr="import-all">Select all</button><button type="button" data-arr="import-none">Select none</button>
-   <label>Preferred version<select data-arr="import-format"><option value="wav">WAV</option><option value="mp3">MP3</option></select></label></div>
-  <div data-arr="import-parts"></div><p data-arr="import-omissions" class="small"></p>
-  <div class="arr-actions"><button type="button" data-arr="import-commit" class="primary">Add selected tracks</button><button type="button" data-arr="import-cancel">Discard selection</button></div>
+   <label data-arr="import-format-label">Preferred version<select data-arr="import-format"><option value="wav">WAV</option><option value="mp3">MP3</option></select></label></div>
+  <div data-arr="import-parts" class="arr-import-list" role="group" aria-label="Tracks in this import"></div><p data-arr="import-omissions" class="small"></p>
+  <div class="arr-actions"><button type="button" data-arr="import-commit" class="primary">Add selected tracks</button><button type="button" data-arr="import-cancel">Cancel import</button></div>
  </section>
+ ${arrangementEditStrip}
+ <div data-arr="timeline-content" hidden>
  <div class="arr-actions arr-toolbar" role="group" aria-label="Arrangement navigation and history">
-  <button type="button" data-arr="mode-move" aria-pressed="true">Move clips</button><button type="button" data-arr="mode-select" aria-pressed="false">Select range</button>
-  <button type="button" data-arr="fit">Fit song</button><button type="button" data-arr="fit-selection">Fit selection</button><button type="button" data-arr="zoom-in">Zoom in</button><button type="button" data-arr="zoom-out">Zoom out</button>
-  <button type="button" data-arr="earlier">Earlier</button><button type="button" data-arr="later">Later</button>
-  <button type="button" data-arr="undo" disabled>Undo</button><button type="button" data-arr="redo" disabled>Redo</button>
+  <div class="arr-tool-group" role="group" aria-label="Timeline gesture">
+   <button type="button" data-arr="mode-move" aria-pressed="true" aria-label="Drag to move clips" title="Drag to move clips">Drag</button>
+   <button type="button" data-arr="mode-select" aria-pressed="false" aria-label="Select time range" title="Select time range">Range</button></div>
+  <div class="arr-tool-group" role="group" aria-label="Edit history">
+   <button type="button" data-arr="undo" disabled>Undo</button><button type="button" data-arr="redo" disabled>Redo</button></div>
+  <div class="arr-tool-group arr-view-tools" role="group" aria-label="Timeline view">
+   <button type="button" data-arr="fit" aria-label="Fit song" title="Fit song">Fit</button><button type="button" data-arr="fit-selection" aria-label="Fit selection" title="Fit selection">Sel.</button>
+   <button type="button" data-arr="zoom-out" aria-label="Zoom out" title="Zoom out">−</button><button type="button" data-arr="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+   <button type="button" data-arr="earlier" aria-label="Scroll earlier" title="Scroll earlier">‹</button><button type="button" data-arr="later" aria-label="Scroll later" title="Scroll later">›</button></div>
  </div>
- <p class="small">Each track has its own lane. Drag a clip to move it or use its edge handles to trim. Exact times below also work with touch and keyboard. Release applies one edit; Escape cancels the drag.</p>
- <div class="arr-fields"><label>Selected track<select data-arr="lane-select"></select></label><label>Selected clip<select data-arr="clip-select"></select></label></div>
  <div class="arr-lanes" data-arr="lanes" role="region" aria-label="Arrangement track and clip waveforms" tabindex="0">
   <div class="arr-ruler"><span>Tracks</span><canvas data-arr="ruler" aria-hidden="true"></canvas></div><div data-arr="rows"></div>
  </div>
  <p data-arr="selection" class="arr-readout"></p>
- <p class="small">Source waveforms show raw sample amplitude. Track volume and EQ are separate. Clip ends and selection ends are exclusive.</p>
+ <details class="arr-timeline-help"><summary>Timeline help</summary>
+  <p class="small">Tap a track or clip to select it. Use Move clip for exact placement, or drag in Drag mode. Clip edges trim the source; Escape cancels a drag. Waveforms show the source before volume or EQ. Clip and range ends are exclusive.</p>
+  <p data-arr="persistence-note" class="small">Keep this page open to retain your arrangement. Legacy recovery copies do not include these tracks; project saving is not available yet.</p>
+ </details>
  <div class="arr-inspectors">
   <details data-arr="clip-inspector" open><summary>Selected clip · exact timing</summary>
+   <div class="arr-fields"><label>Selected track<select data-arr="lane-select"></select></label><label>Selected clip<select data-arr="clip-select"></select></label></div>
    <p data-arr="clip-label" class="small">Select a clip.</p><div class="arr-fields">
     <label>Clip name<input data-arr="clip-name" type="text" maxlength="512" placeholder="Use source name"></label>
     <label>Track<select data-arr="clip-lane"></select></label>
@@ -79,4 +90,7 @@ export const arrangementTimelineTemplate = `
   <div class="arr-actions"><button type="button" data-arr="eq-suggest">Suggest EQ</button><button type="button" data-arr="eq-apply-proposal" hidden>Apply proposed EQ</button><button type="button" data-arr="eq-update">Update EQ preview</button><button type="button" data-arr="eq-reload">Reload saved EQ values</button><button type="button" data-arr="eq-remove">Remove this EQ</button></div>
   <details class="small" data-arr="eq-details"><summary data-arr="eq-note">Review an EQ proposal before applying it.</summary><p data-arr="eq-notes"></p></details>
  </section>
+ </div>
+ ${arrangementEditDialogs}
+ ${arrangementClipActionsTemplate}
 </section>`;

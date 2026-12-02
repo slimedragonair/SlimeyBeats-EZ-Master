@@ -30,6 +30,7 @@ window.arrangementUiProbe = {
     mount() {
         host.innerHTML = arrangementTimelineTemplate;
         host.querySelector('[data-arr="workspace"]').hidden = false;
+        host.querySelector('[data-arr="timeline-content"]').hidden = false;
         host.querySelector('[data-arr="eq"]').hidden = true;
         for (const name of ["add-files", "add-zip", "undo", "redo"]) host.querySelector(`[data-arr="${name}"]`).disabled = true;
         model = new ArrangementTimelineState();

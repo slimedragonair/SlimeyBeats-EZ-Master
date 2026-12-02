@@ -23,6 +23,13 @@ successfully installed real preview source.
 - `arrangement-timeline-import.js`: selected/omitted part and encoding review.
   One file, repeated labels and differing durations are supported by the
   separate adapter; the aligned-stem importer remains unchanged.
+- `arrangement-track-picker.js` and `arrangement-clip-move.js`: search by
+  track name or number, select clips by ID, reorder tracks and move a clip
+  without touching its source timing. The dialogs use the same adapter on
+  local and server workspaces.
+- `arrangement-clip-actions.js`: focused clip edits with a revision guard,
+  time fields and explicit confirmation. All four actions use the same edit
+  and Undo path as the existing timeline controls.
 - `arrangement-timeline-eq*.js`: explicit target, draft settings, current/proposed
   core response curves, unapplied suggestions and stale-result guards.
 - `arrangement-timeline-template.js`, `arrangement-timeline.css` and
@@ -85,6 +92,29 @@ at 320/390 pixels: eight checks, no errors, no server project/upload/download,
 retained local drafts, and identical captured local PCM after Server Off. Legacy
 server source/import and mix/voice controls remained reachable.
 
+## Add, find and move a clip
+
+1. Choose **Add tracks** to select several WAV or MP3 files, drop them onto
+   the open arrangement, or choose **Add ZIP** when the workspace supports it.
+   Review all files as one batch. If a part has multiple encodings, choose
+   which single version to keep. After import, the first new track is selected.
+2. Tap a track name or clip in the timeline. For a long set of tracks, open
+   **Browse tracks** and search by name or number. Pick a clip to jump to it.
+   Track order can also be changed with **Move track up** or **Move track down**
+   in the picker.
+3. Choose **Move clip** to set a destination track and start time in seconds.
+   **Use playhead** takes the current playback position. **Song start** and the
+   0.1-second steps change the draft. **Apply move** adds one Undo step and
+   preserves the source offset, duration, gain and fades. Cancel leaves the
+   arrangement as it was.
+4. Open **Clip actions** for the selected clip. **Split** uses the playhead,
+   midpoint or a typed song time. **Trim** keeps a range within the existing
+   clip without shifting other clips. **Rename** changes its label; clear the
+   name to show the source filename. **Delete** asks for confirmation and
+   removes the clip from the timeline while keeping its source. Each applied
+   action can be undone. **Selected clip · exact timing** still offers source
+   offsets, edge extension and the other detailed clip settings.
+
 ## Coordinate and interaction rules
 
 Clip `start_frame`/exclusive `end_frame` are song coordinates.
@@ -103,9 +133,10 @@ core support for single-frame clips. The plot shows the selected EQ effect;
 other active effects may combine with it.
 
 Mouse clip moves can cross tracks vertically. A vertical touch gesture cancels
-before a horizontal move locks so the lane list can scroll. Exact timing,
-destination-track fields and nudge buttons provide a touch/keyboard alternative.
-Track reordering has an explicit grip plus up/down actions. Pointer capture
+before a horizontal move locks so the lane list can scroll. **Move clip**
+provides a touch and keyboard alternative. The toolbar's **Fit** shows the song
+and **Sel.** fits the selected time range or clip. Track reordering has an
+explicit grip on wide layouts and up/down actions on all layouts. Pointer capture
 belongs to the stable viewport because virtualization can replace clip DOM.
 Releasing outside that viewport still submits one edit. Fit selection frames
 the chosen time range or clip, with a minimum 10 ms view for single-frame parts.
@@ -132,8 +163,12 @@ The separate browser workflow imports real synthetic mono/stereo WAVs of
 different durations, exercises exact typed core commands, and captures actual
 AudioWorklet output. It checks live gain, scoped EQ, running/paused A/B, Stop,
 stable effect IDs, source-coordinate ranges, unapplied proposals, ZIP review
-and clip/track history. It requests no audio exports or downloads. Use the
-matching worker/client/bindings/WASM as a frozen unit while overlaying UI files;
+and clip/track history. It also exercises a 25-file batch drop, track search,
+keyboard focus after import and cancellation, and a sample-exact cross-track
+move of a split clip followed by one Undo. The clip menu checks exercise all
+four actions at phone widths, reject invalid split and trim times, and undo the
+edits back to the original arrangement. The workflow requests no audio exports
+or downloads. Use the matching worker/client/bindings/WASM as a frozen unit while overlaying UI files;
 an in-progress worker API cannot use a previous build's WASM.
 
 The focused project UI probe exercises Save/Open, corrupt-project preservation,

@@ -1,6 +1,6 @@
 import { ArrangementDrafts } from "./arrangement-timeline-drafts.js";
-import { frameSeconds, secondsToFrame, frameNumber, trackLabel } from "./arrangement-timeline-state.js";
-import { timingEdits, clipLevelEdits, laneEdit, duplicateEdit } from "./arrangement-timeline-commands.js";
+import { frameSeconds, secondsToFrame, trackLabel } from "./arrangement-timeline-state.js";
+import { timingEdits, clipLevelEdits, laneEdit, duplicateEdit, splitClipEdit } from "./arrangement-timeline-commands.js";
 import { setOptions as options, setInputValue, setText } from "./arrangement-timeline-fields.js";
 
 const CLIP_FIELDS = ["clip-name", "clip-lane", "clip-start", "clip-source", "clip-end", "clip-gain", "fade-in", "fade-out"];
@@ -101,11 +101,8 @@ export function wireArrangementInspector(host, { model, getState, command, posit
             }
             if (action === "delete-clip") return await dispatch({ kind: "delete_clip", clip_id: selected.clip.id });
             if (action === "split") {
-                const at = frameNumber(Math.round(position()));
-                if (at <= selected.clip.start_frame || at >= selected.clip.end_frame)
-                    throw new Error("Place the playhead strictly inside the selected clip before splitting.");
                 const id = crypto.randomUUID();
-                if (await dispatch({ kind: "split_clip", clip_id: selected.clip.id, at_frame: at, new_clip_id: id })) {
+                if (await dispatch(splitClipEdit(selected.clip, Math.round(position()), id))) {
                     state.selectClip(id); repaint(true);
                 }
                 return;

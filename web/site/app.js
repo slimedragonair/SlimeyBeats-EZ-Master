@@ -840,7 +840,7 @@ document.addEventListener("drop", (event) => {
     document.body.classList.remove("dragging");
     if (!busy && ready) {
         if (document.body.classList.contains("studio-mode"))
-            studio.load(event.dataTransfer.files[0]);
+            studio.dropFiles([...event.dataTransfer.files]);
         else void addMasteringFiles(Array.from(event.dataTransfer.files));
     }
 });

@@ -19,6 +19,8 @@ import zipfile
 import numpy as np
 from playwright.sync_api import expect, sync_playwright
 from browser_capture import BrowserDiagnostics
+from arrangement_editing_browser import verify_editing_actions
+from arrangement_clip_actions_browser import verify_clip_menu
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -51,7 +53,7 @@ def fixture(path, hz, seconds, channels, bright=False):
 
 
 def verify(browser, base, width, args, result, sources, archive):
-    context = browser.new_context(viewport={'width': width, 'height': 844})
+    context = browser.new_context(viewport={'width': width, 'height': 844}, has_touch=True)
     page = context.new_page()
     row = {'width': width, 'checks': [], 'errors': [], 'downloads': [], 'measurements': {}}
     result['cases'].append(row)
@@ -233,13 +235,17 @@ def verify(browser, base, width, args, result, sources, archive):
         page.locator('#s-legacy-entry').click(); expect(page.locator('#s-legacy-workspace')).to_be_visible()
         page.locator('#s-arrange-entry').click(); expect(a('workspace')).to_be_visible()
         expect(page.locator('#s-play')).to_have_text('Play')
+        current = verify_editing_actions(page, snapshot, updated, sources[0], args.out, width)
+        row['checks'].append('25-file drop, search, touch selection and precise cross-track move preserve source, timing, focus and Undo')
+        current = verify_clip_menu(page, snapshot, updated, args.out, width)
+        row['checks'].append('clip actions handle rename, validated non-ripple trim, split, confirmed delete, and exact Undo on a short mobile viewport')
         assert not any(action.startswith('export') or action == 'asset-wav' for action in page.evaluate('()=>arrangementAudit.actions'))
         assert not row['errors'] and not row['downloads'], row
         row['checks'].append('typing survives live synchronization; split, duplicate, delete, track reorder/removal and Undo reach the core; pane switches preserve work and never export audio')
         row.update(passed=True, layout=layout, final_revision=current['revision'])
     except Exception as error:
         row.update(passed=False, failure=str(error), traceback=traceback.format_exc())
-        row['studio_status'] = page.locator('#s-status').inner_text()
+        row['studio_status'] = page.locator('#s-status').text_content() if page.locator('#s-status').count() else None
         row['last_adapter_state'] = page.evaluate('''()=>({revision:arrangementAudit.latest?.revision,preview:arrangementAudit.latest?.preview,
             history:arrangementAudit.latest?.history,preparations:arrangementAudit.preparations.slice(-6),actions:arrangementAudit.actions.slice(-20)})''')
         diagnostics.capture(args.out / f'{width}-failure.png')

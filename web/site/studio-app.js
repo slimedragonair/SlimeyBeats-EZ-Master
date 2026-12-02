@@ -577,6 +577,10 @@ export function createStudio({
             requestAnimationFrame(draw);
         },
         load,
+        dropFiles(files) {
+            if (arrangement.selected) return arrangement.importFiles(files);
+            return load(files[0]);
+        },
         pause() { playback.pause(); arrangement.pause(); },
         analyze() {
             if (arrangement.selected) {

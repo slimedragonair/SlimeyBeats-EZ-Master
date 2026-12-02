@@ -16,6 +16,14 @@ export function secondsToFrame(text, rate) {
     return frameNumber(Math.round(seconds * rate));
 }
 
+export function songTimeToFrame(text, rate) {
+    const value = text.trim().replace(",", ".");
+    if (!value.includes(":")) return secondsToFrame(value, rate);
+    const match = /^(\d+):([0-5]?\d(?:\.\d+)?)$/.exec(value);
+    if (!match) throw new Error("Enter seconds or a time like 1:23.5.");
+    return secondsToFrame(String(Number(match[1]) * 60 + Number(match[2])), rate);
+}
+
 export function frameSeconds(frame, rate) { return rate ? String(frameNumber(frame) / rate) : "0"; }
 export function clipDuration(clip) { return frameNumber(clip.end_frame - clip.start_frame, "Clip duration"); }
 export function trackLabel(lane, index) { return `${index + 1} · ${lane.name}`; }
@@ -109,6 +117,11 @@ export class ArrangementTimelineState {
         this.right = this.left + width;
     }
     fit() { this.left = 0; this.right = Math.max(this.frames, this.rate); }
+    revealClip(id) {
+        const clip = this.clip(id)?.clip;
+        if (!clip || (clip.start_frame < this.right && clip.end_frame > this.left)) return;
+        this.setView(clip.start_frame - this.span * 0.1, this.span);
+    }
     fitSelection() {
         const clip = this.clip()?.clip;
         const first = this.hasRange ? this.start : clip?.start_frame;

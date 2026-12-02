@@ -81,6 +81,7 @@ export function createArrangementTimelineView(host, { getEnvelope, selectLane, s
             entry.row.dataset.selected = String(lane.id === model.selectedLane);
             entry.name.textContent = trackLabel(lane, index); entry.name.title = lane.name;
             entry.name.setAttribute("aria-label", `Select track ${index + 1}, ${lane.name}`);
+            entry.name.setAttribute("aria-pressed", String(lane.id === model.selectedLane));
             for (const [control, kind] of [[entry.mute, "mute"], [entry.solo, "solo"]]) {
                 control.disabled = busy; control.setAttribute("aria-pressed", String(lane[kind]));
                 control.setAttribute("aria-label", `${kind === "mute" ? "Mute" : "Solo"} ${lane.name}`);
@@ -132,7 +133,15 @@ export function createArrangementTimelineView(host, { getEnvelope, selectLane, s
             return model?.lanes[Math.max(0, Math.min(model.lanes.length - 1, Math.floor((clientY - rect.top) / laneHeight())))];
         },
         waveRect(laneId) { return mounted.get(laneId)?.wave.getBoundingClientRect(); },
-        reveal(laneId) { const index = model?.lanes.findIndex(lane => lane.id === laneId); if (index >= 0) { viewport.scrollTop = index * laneHeight(); render(); } },
+        reveal(laneId) {
+            const index = model?.lanes.findIndex(lane => lane.id === laneId);
+            if (!(index >= 0) || !viewport.clientHeight) return;
+            const height = laneHeight(), first = index * height, last = first + height;
+            const visible = viewport.clientHeight - ruler.parentElement.offsetHeight;
+            if (first < viewport.scrollTop) viewport.scrollTop = first;
+            else if (last > viewport.scrollTop + visible) viewport.scrollTop = Math.min(first, last - visible);
+            render();
+        },
         metrics() { return { lanes: mounted.size, clips: [...mounted.values()].reduce((count, lane) => count + lane.clips.size, 0) }; },
         dispose() { disposed = true; resize.disconnect(); viewport.removeEventListener("scroll", render); rows.replaceChildren(); mounted.clear(); },
     };
