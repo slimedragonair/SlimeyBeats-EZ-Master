@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0-beta.3 Hotfix6 — 2026-12-02
+
+- Master a selected track or the queue. Manual EQ and prepared masters stay with the track they belong to.
+- Suggested EQ can recommend no change when the evidence is weak. Gentler suggestions cap the combined response at 1.5 dB.
+- Reuse matching input measurements between Analyze and Master, skip redundant work for flat previews, and avoid extra copies and measurements during native export.
+- The desktop and web tours point to the actual controls. The browser keeps mastering controls and results closer together on small screens.
+- Browser Studio reviews bulk drops, searches tracks by name or number, and moves clips precisely. A dedicated Clip actions menu handles Split, Trim, Rename and Delete with Undo.
+- Windows Setup and the updater catalog use build revision **2026120201**. The desktop version and original release tag remain unchanged.
+
 ## Unreleased — Hybrid Studio preview (`current-work`)
 
 - Simplify remote processing to a **Use server processing** switch, with explicit review/consent and distinct online, down, disabled, busy, access-needed and offline messages. Keep downloads/deletion reachable after switching back to local processing.

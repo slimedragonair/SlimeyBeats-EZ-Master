@@ -28,7 +28,7 @@ def write(output, identity, installer, executable, components):
     path=output/name
     if path.exists(): raise FileExistsError(path)
     digest=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
-    value={'schema':1,**identity,'notes':'Independent multitrack arrangements, clip editing and scoped EQ; conservative high-frequency suggestions, editable projects and undo/redo. Includes the current compact MCP companion, autosave and reviewed support reports.',
+    value={'schema':1,**identity,'notes':'Master one track or the queue with independent EQ per track. Gentler suggestions can recommend no change; Analyze to Master and export reuse matching work. Includes the updated desktop tour and matching MCP and VST3 helpers.',
            'platforms':{'windows_x86_64':{'installer_asset':installer.name,'installer_sha256':digest(installer),
               'installer_bytes':installer.stat().st_size,'executable_sha256':digest(executable)}},'components':components}
     data=(json.dumps(value,indent=2)+'\n').encode('utf-8')
