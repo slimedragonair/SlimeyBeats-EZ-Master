@@ -836,7 +836,7 @@
     .library:has(#track-card:not([hidden])) > #demo {
         display: none;
     }
-    .library:has(#track-card:not([hidden])) {
+    body:not(.studio-mode) .library:has(#track-card:not([hidden])) {
         display: block;
         padding: 9px 12px;
     }

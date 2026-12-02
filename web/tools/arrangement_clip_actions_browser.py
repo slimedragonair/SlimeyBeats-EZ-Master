@@ -2,7 +2,7 @@
 from playwright.sync_api import expect
 
 
-def verify_clip_menu(page, snapshot, updated, out, width):
+def verify_clip_menu(page, snapshot, updated, out, width, capture):
     a = lambda name: page.locator(f'[data-arr="{name}"]')
     page.set_viewport_size({'width': width, 'height': 620})
     original = snapshot()
@@ -47,7 +47,7 @@ def verify_clip_menu(page, snapshot, updated, out, width):
     for action in ['split', 'trim', 'rename', 'delete']:
         button = a(f'clip-menu-{action}').bounding_box()
         assert min(button['width'], button['height']) >= 44, button
-    page.screenshot(path=out / f'{width}-clip-menu.png', animations='disabled')
+    capture(out / f'{width}-clip-menu.png')
     a('clip-menu-delete').tap()
     expect(a('clip-action-delete')).to_contain_text('Undo brings this clip back')
     a('clip-actions-back').tap()
@@ -74,7 +74,7 @@ def verify_clip_menu(page, snapshot, updated, out, width):
     assert snapshot()['revision'] == renamed['revision']
     a('clip-action-trim-end').fill(str(last / rate).replace('.', ','))
     expect(a('clip-actions-error')).to_be_hidden()
-    page.screenshot(path=out / f'{width}-clip-trim.png', animations='disabled')
+    capture(out / f'{width}-clip-trim.png')
     trimmed, trim = apply(renamed, 'trim_clip')
     source = clip['source_start_frame'] + rate // 4
     assert trim == {'kind': 'trim_clip', 'clip_id': clip_id, 'start_frame': first, 'end_frame': last, 'source_start_frame': source}

@@ -6,7 +6,7 @@ import wave
 from playwright.sync_api import expect
 
 
-def verify_editing_actions(page, snapshot, updated, drop_source, out, width):
+def verify_editing_actions(page, snapshot, updated, drop_source, out, width, capture):
     a = lambda name: page.locator(f'[data-arr="{name}"]')
     original = snapshot()
     # Keep the dropped test tracks short. All have identical audio but must be
@@ -44,7 +44,7 @@ def verify_editing_actions(page, snapshot, updated, drop_source, out, width):
     a('track-choices').get_by_role('button', name='Drop part 25').tap()
     expect(a('picker-clip-heading')).to_contain_text('Drop part 25')
     expect(a('track-choices').locator('button')).to_have_count(1)
-    page.screenshot(path=out / f'{width}-track-picker.png', animations='disabled')
+    capture(out / f'{width}-track-picker.png')
     a('clip-choices').get_by_role('button', name='Drop part 25').tap()
     expect(a('track-picker')).to_be_hidden()
     expect(a('edit-selected')).to_contain_text('Drop part 25')
@@ -91,7 +91,7 @@ def verify_editing_actions(page, snapshot, updated, drop_source, out, width):
     a('move-forward').tap()
     expect(a('move-start')).to_have_value('0.1')
     a('move-start').fill('0:07,125')
-    page.screenshot(path=out / f'{width}-move-sheet.png', animations='disabled')
+    capture(out / f'{width}-move-sheet.png')
     previous_edits = page.evaluate('()=>arrangementAudit.edits.length')
     a('move-apply').tap()
     moved = updated(added['revision'])

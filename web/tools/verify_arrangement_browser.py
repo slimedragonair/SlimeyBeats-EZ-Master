@@ -138,6 +138,16 @@ def verify(browser, base, width, args, result, sources, archive):
         expect(page.locator('#s-play')).to_have_text('Pause')
         page.wait_for_function('()=>arrangementAudit.outputs.length>0')
         page.evaluate('()=>arrangementAudit.attach()')
+        # WebKit can report a running context before the source worklet has
+        # emitted steady samples. Establish the source clock before freezing
+        # the baseline, without discarding captures based on their level.
+        page.wait_for_function('''() => {
+            const clock = arrangementAudit.sourceClock;
+            const latest = clock.at(-1);
+            return latest && latest.underrun_frames === 0 &&
+                clock.some(row => row.generation === latest.generation && row.kind === "consumed") &&
+                latest.frame >= 12000;
+        }''', timeout=10000)
         baseline = measure('initial actual PCM')
         assert baseline['first'] > .025 and baseline['second'] > .025, baseline
         a('lane-inspector').locator('summary').click()
@@ -235,9 +245,9 @@ def verify(browser, base, width, args, result, sources, archive):
         page.locator('#s-legacy-entry').click(); expect(page.locator('#s-legacy-workspace')).to_be_visible()
         page.locator('#s-arrange-entry').click(); expect(a('workspace')).to_be_visible()
         expect(page.locator('#s-play')).to_have_text('Play')
-        current = verify_editing_actions(page, snapshot, updated, sources[0], args.out, width)
+        current = verify_editing_actions(page, snapshot, updated, sources[0], args.out, width, diagnostics.capture)
         row['checks'].append('25-file drop, search, touch selection and precise cross-track move preserve source, timing, focus and Undo')
-        current = verify_clip_menu(page, snapshot, updated, args.out, width)
+        current = verify_clip_menu(page, snapshot, updated, args.out, width, diagnostics.capture)
         row['checks'].append('clip actions handle rename, validated non-ripple trim, split, confirmed delete, and exact Undo on a short mobile viewport')
         assert not any(action.startswith('export') or action == 'asset-wav' for action in page.evaluate('()=>arrangementAudit.actions'))
         assert not row['errors'] and not row['downloads'], row
