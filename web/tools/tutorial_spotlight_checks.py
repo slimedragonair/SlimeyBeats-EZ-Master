@@ -83,8 +83,8 @@ def verify_loaded_tutorial_spotlight(browser, url):
         before = page.evaluate(snapshot)
         page.locator('#open-learning').tap()
         page.locator('#replay-tutorial').tap()
-        check_spotlight(page, '#track-card')
-        expect(page.locator('.tutorial-cue')).to_contain_text('Remove track')
+        check_spotlight(page, '#add')
+        expect(page.locator('.tutorial-cue')).to_contain_text('queue several tracks')
         for _ in range(3):
             page.locator('#tutorial-next').tap()
         check_spotlight(page, '.primary-player .ab')

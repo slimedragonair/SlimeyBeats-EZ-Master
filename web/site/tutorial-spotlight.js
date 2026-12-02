@@ -3,8 +3,8 @@ const OVERVIEW = ['#tab-overview', 'Overview', 'Return to Overview to find this 
 const whenDisabled = (message) => (element) => element.disabled ? message : '';
 const MASTER = ['#mobile-master, #master', 'Master track', whenDisabled('Add a track to enable Master.')];
 const TARGETS = {
-    add: [['#add', 'Add audio file'],
-        ['#track-card', 'Current track', 'On this layout, Add audio file reappears after you choose Remove track.'], OVERVIEW],
+    add: [['#add', 'Add audio file', 'Add one mix or queue several tracks.'],
+        ['#track-card', 'Current track', 'Return to Overview to add more audio.'], OVERVIEW],
     analyze: [['#analyze', 'Analyze', whenDisabled('Add a track to enable Analyze.')], OVERVIEW],
     master: [MASTER, OVERVIEW],
     compare: [['.primary-player .ab', 'A/B comparison'],
