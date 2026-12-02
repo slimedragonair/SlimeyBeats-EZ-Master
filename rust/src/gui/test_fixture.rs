@@ -88,6 +88,7 @@ pub(super) fn mastered(ctx: &egui::Context) -> MasterCraftApp {
         eq_parameters: Some(preview.parameters),
         after: Some(preview.audio),
         analysis: preview.report.input.clone(),
+        input_measurement: None,
         report: Some(preview.report),
     };
     app.tracks.push(crate::gui::app::Track {

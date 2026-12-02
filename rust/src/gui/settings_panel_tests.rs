@@ -44,6 +44,7 @@ fn load_preview(app: &mut MasterCraftApp) {
             eq_parameters: None,
             after: Some(audio),
             analysis,
+            input_measurement: None,
             report: None,
         })),
     });

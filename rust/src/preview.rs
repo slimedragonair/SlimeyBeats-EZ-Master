@@ -1,6 +1,6 @@
 //! Shared native preview/EQ preparation for the desktop UI and MCP companion.
 use crate::{
-    analysis::{self, Analysis},
+    analysis::{self, Analysis, MeasuredInput},
     audio::Audio,
     clock::Instant,
     config::{Settings, default_eq},
@@ -30,13 +30,32 @@ pub fn master(
     progress: &dyn Fn(f32, &str),
     cancel: &dyn Fn() -> bool,
 ) -> Result<Preview> {
-    let mut automatic = settings.clone();
-    automatic.manual_eq = default_eq();
-    automatic.eq_output_db = 0.;
+    let automatic = automatic_settings(settings);
     let mastered = engine::master(
         input, &automatic, profile, reference, file, progress, cancel,
     )?;
     prepare_automatic(mastered, settings, profile, cancel)
+}
+
+pub fn master_analyzed(
+    input: &MeasuredInput,
+    settings: &Settings,
+    reference: Option<&Analysis>,
+    file: &str,
+    progress: &dyn Fn(f32, &str),
+    cancel: &dyn Fn() -> bool,
+) -> Result<Preview> {
+    let automatic = automatic_settings(settings);
+    let mastered = engine::master_analyzed(input, &automatic, reference, file, progress, cancel)?;
+    prepare_automatic(mastered, settings, input.profile(), cancel)
+}
+
+fn automatic_settings(settings: &Settings) -> Settings {
+    Settings {
+        manual_eq: default_eq(),
+        eq_output_db: 0.,
+        ..settings.clone()
+    }
 }
 
 fn prepare_automatic(

@@ -1,6 +1,6 @@
 use super::track_eq::TrackEq;
 use crate::{
-    analysis::{self, Analysis},
+    analysis::{self, Analysis, MeasuredInput},
     audio::{self, Audio},
     config::Settings,
     export, preview, profiles,
@@ -25,6 +25,7 @@ pub struct TrackResult {
     pub eq_parameters: Option<crate::dsp::eq_chain::EqParameters>,
     pub after: Option<Arc<Audio>>,
     pub analysis: Analysis,
+    pub(super) input_measurement: Option<Arc<MeasuredInput>>,
     pub report: Option<Report>,
 }
 pub struct SuggestedEq {
@@ -119,6 +120,7 @@ pub struct BatchInput {
     pub index: usize,
     pub path: PathBuf,
     pub audio: Option<Arc<Audio>>,
+    pub(super) previous: Option<Arc<TrackResult>>,
     pub(super) eq: TrackEq,
 }
 
@@ -173,6 +175,7 @@ pub fn batch(
                 index,
                 path: file,
                 audio: recovered,
+                previous,
                 eq,
             },
         ) in files.into_iter().enumerate()
@@ -185,13 +188,22 @@ pub fn batch(
                 let r = reference
                     .as_ref()
                     .map_err(|e| anyhow::anyhow!("Reference: {e:#}"))?;
-                let before = match recovered {
+                let mut before = match recovered {
                     Some(audio) => audio,
                     None => Arc::new(audio::load(&file)?),
                 };
+                // Reopen first so replacing the file in place cannot reuse a
+                // stale analysis. Keep one immutable allocation on a match.
+                if let Some(previous) = &previous
+                    && previous.before.same_pcm(&before)
+                {
+                    before = previous.before.clone();
+                }
                 if analyze_only {
+                    let measured = Arc::new(MeasuredInput::measure(before.clone(), p)?);
                     return Ok(TrackResult {
-                        analysis: analysis::analyze(&before, p)?,
+                        analysis: measured.analysis().clone(),
+                        input_measurement: Some(measured),
                         before,
                         raw: None,
                         raw_analysis: None,
@@ -207,18 +219,37 @@ pub fn batch(
                 };
                 let mut track_settings = settings.clone();
                 eq.apply(&mut track_settings);
-                let mut mastered = preview::master(
-                    &before,
-                    &track_settings,
-                    p,
-                    r.as_ref(),
-                    &file.to_string_lossy(),
-                    &progress,
-                    &|| cancel.load(Ordering::Relaxed),
-                )?;
+                let measurement = previous
+                    .as_ref()
+                    .and_then(|previous| previous.input_measurement.as_ref())
+                    .filter(|measurement| measurement.matches(&before, p))
+                    .cloned();
+                let name = file.to_string_lossy();
+                let cancelled = || cancel.load(Ordering::Relaxed);
+                let mut mastered = if let Some(measured) = &measurement {
+                    preview::master_analyzed(
+                        measured,
+                        &track_settings,
+                        r.as_ref(),
+                        &name,
+                        &progress,
+                        &cancelled,
+                    )?
+                } else {
+                    preview::master(
+                        &before,
+                        &track_settings,
+                        p,
+                        r.as_ref(),
+                        &name,
+                        &progress,
+                        &cancelled,
+                    )?
+                };
                 mastered.report.notes.push("Preview is in memory. Tweak or re-master, then use Export selected master to save it.".into());
                 Ok(TrackResult {
                     analysis: mastered.report.input.clone(),
+                    input_measurement: measurement,
                     before,
                     raw: Some(mastered.raw),
                     raw_analysis: Some(mastered.raw_analysis),

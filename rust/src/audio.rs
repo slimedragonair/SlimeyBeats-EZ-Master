@@ -42,6 +42,17 @@ impl Audio {
     pub fn duration(&self) -> f64 {
         self.frames() as f64 / self.sample_rate as f64
     }
+    pub(crate) fn same_pcm(&self, other: &Self) -> bool {
+        std::ptr::eq(self, other)
+            || (self.sample_rate == other.sample_rate
+                && self.channels == other.channels
+                && self.samples.len() == other.samples.len()
+                && self
+                    .samples
+                    .iter()
+                    .zip(&other.samples)
+                    .all(|(a, b)| a.to_bits() == b.to_bits()))
+    }
     pub fn gain(&mut self, db: f64) {
         let gain = 10_f64.powf(db / 20.0) as f32;
         for sample in &mut self.samples {

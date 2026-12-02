@@ -71,6 +71,14 @@ corresponding files and decoded measurements matched the previous build.
 The hot MP3 still needed two passes. In the main timing run MP3 took about
 7% less time; WAV wall times varied by run and source.
 
+**Analyze → Master** can reuse the original-track analysis in desktop and
+local browser mastering. Desktop still reopens the selected file and compares
+the decoded PCM bit for bit before using a measurement. Both paths require the
+same resolved tonal profile, including values inside a custom profile.
+Current mastering controls and reference measurements still drive the render,
+and output safety measurements still run. Recovery files do not supply trusted
+cache entries; replacement audio or a changed profile gets measured again.
+
 For a local quality check, the opt-in `mastering_quality_probe` example times
 decode, Analyze, native Master preview, and checked WAV 24-bit and MP3 exports.
 Pass a new output directory, a repetition count, and one or more local audio

@@ -24,6 +24,108 @@ fn completed(receiver: &std::sync::mpsc::Receiver<Event>) -> Arc<TrackResult> {
 }
 
 #[test]
+fn analyze_then_master_reuses_exact_file_pcm_but_rejects_replacement_and_profile_changes() {
+    use std::cell::Cell;
+
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("same-name.wav");
+    let settings = Settings {
+        safety: false,
+        ..Settings::default()
+    };
+    let fixture = |level: f32| {
+        let samples = (0..12000)
+            .map(|i| level * (i as f32 * 0.08).sin())
+            .collect::<Vec<_>>();
+        let pcm = Audio::new(samples, 48_000, 1).unwrap();
+        let writer = std::fs::File::create(&file).unwrap();
+        crate::wav_encoding::write_wav(&pcm, writer, "wav32f", false).unwrap();
+        pcm
+    };
+    let run = |settings: Settings, analyze_only, previous| {
+        let (tx, rx) = mpsc::channel();
+        batch(
+            vec![BatchInput {
+                index: 0,
+                path: file.clone(),
+                audio: None,
+                previous,
+                eq: Default::default(),
+            }],
+            settings,
+            analyze_only,
+            tx,
+            Arc::new(AtomicBool::new(false)),
+            egui::Context::default(),
+            root.path().to_path_buf(),
+        );
+        let mut reused = false;
+        let mut result = None;
+        loop {
+            match rx.recv_timeout(Duration::from_secs(20)).unwrap() {
+                Event::Progress(_, _, message) => reused |= message == "Reusing input analysis",
+                Event::Ready(_, ready) => result = Some(ready),
+                Event::Finished => return (reused, result.unwrap()),
+                Event::Failed(_, error) => panic!("{error}"),
+                _ => panic!("unexpected job event"),
+            }
+        }
+    };
+    let original = fixture(0.1);
+    let (_, analyzed) = run(settings.clone(), true, None);
+    let (reused, warmed) = run(settings.clone(), false, Some(analyzed.clone()));
+    assert!(reused);
+    assert!(Arc::ptr_eq(&analyzed.before, &warmed.before));
+    let (_, cold) = run(settings.clone(), false, None);
+    let without_timing = |result: &TrackResult| {
+        let mut report = result.report.clone().unwrap();
+        report.processing_seconds = 0.;
+        for stage in &mut report.log {
+            stage.seconds = 0.;
+        }
+        serde_json::to_value(report).unwrap()
+    };
+    assert_eq!(
+        warmed.after.as_ref().unwrap().samples,
+        cold.after.as_ref().unwrap().samples
+    );
+    assert_eq!(without_timing(&warmed), without_timing(&cold));
+
+    let changed = Settings {
+        profile: "metal".into(),
+        ..settings.clone()
+    };
+    let (reused, reprofiling) = run(changed, false, Some(analyzed.clone()));
+    assert!(!reused);
+    assert_ne!(
+        without_timing(&warmed)["profile"],
+        without_timing(&reprofiling)["profile"]
+    );
+    let replacement = fixture(0.2);
+    let (reused, replaced) = run(settings, false, Some(analyzed));
+    assert!(!reused);
+    assert_eq!(replaced.before.samples, replacement.samples);
+    assert_ne!(original.samples, replaced.before.samples);
+
+    // A same-named profile with edited values is a distinct measurement key.
+    let profile = profiles::builtin()["neutral"].clone();
+    let measured = MeasuredInput::measure(Arc::new(original), &profile).unwrap();
+    let mut updated_profile = profile.clone();
+    updated_profile["tonal_db"][4] = serde_json::json!(8.0);
+    assert!(!measured.matches(measured.audio(), &updated_profile));
+    let progress = Cell::new(false);
+    let cancelled = preview::master_analyzed(
+        &measured,
+        &Settings::default(),
+        None,
+        "cancel.wav",
+        &|_, _| progress.set(true),
+        &|| true,
+    );
+    assert!(cancelled.is_err() && !progress.get());
+}
+
+#[test]
 fn mastering_and_eq_do_not_export_until_explicit_export() {
     let dir = tempfile::tempdir().unwrap();
     let input = dir.path().join("source.wav");
@@ -56,6 +158,7 @@ fn mastering_and_eq_do_not_export_until_explicit_export() {
             index: 0,
             path: input.clone(),
             audio: None,
+            previous: None,
             eq: Default::default(),
         }],
         settings.clone(),
@@ -121,6 +224,7 @@ fn suggestion_worker_carries_all_proposal_notes_and_measures_the_immutable_pre_e
         eq_parameters: None,
         after: None,
         analysis,
+        input_measurement: None,
         report: None,
     });
     let (tx, rx) = mpsc::channel();

@@ -165,6 +165,7 @@ pub(super) fn prepare_cancellable(
                         raw_analysis: r.raw_analysis.clone().map(Arc::new),
                         eq_parameters,
                         analysis: r.analysis.clone(),
+                        input_measurement: None,
                         report: r.report.clone(),
                     }))
                 })

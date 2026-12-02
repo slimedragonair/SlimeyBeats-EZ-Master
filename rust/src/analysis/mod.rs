@@ -1,4 +1,5 @@
 pub mod high_frequency;
+mod measured_input;
 pub mod playback_spectrum;
 mod spectrum;
 pub mod transients;
@@ -8,6 +9,7 @@ use crate::{
     profiles::{self, BANDS},
 };
 use anyhow::Result;
+pub use measured_input::MeasuredInput;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 pub use spectrum::{Spectrum, spectrum};

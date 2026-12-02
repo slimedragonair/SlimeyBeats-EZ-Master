@@ -195,6 +195,7 @@ mod tests {
             eq_parameters: None,
             after: Some(raw.clone()),
             analysis,
+            input_measurement: None,
             report: None,
         };
         let mut replacement = old.clone();

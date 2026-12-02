@@ -77,12 +77,11 @@ impl MasterCraftApp {
                         if let Some(previous) = &track.result {
                             if !incoming_audio
                                 && previous.after.is_some()
-                                && result.before.sample_rate == previous.before.sample_rate
-                                && result.before.channels == previous.before.channels
-                                && result.before.samples == previous.before.samples
+                                && result.before.same_pcm(&previous.before)
                             {
                                 let mut retained = previous.as_ref().clone();
                                 retained.analysis = result.analysis.clone();
+                                retained.input_measurement = result.input_measurement.clone();
                                 result = Arc::new(retained);
                                 refresh = false;
                             } else if Arc::ptr_eq(&previous.before, &result.before) {

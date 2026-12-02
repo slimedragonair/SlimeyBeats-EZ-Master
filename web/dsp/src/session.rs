@@ -5,27 +5,32 @@ mod external_master;
 #[path = "session_suggestion_tests.rs"]
 mod suggestion_tests;
 
+#[cfg(test)]
+#[path = "session_measurement_tests.rs"]
+mod measurement_tests;
+
 use crate::{failure, import_limits, profile, settings, wav_output};
 use mastercraft::{
-    analysis::{self, Analysis},
+    analysis::{self, Analysis, MeasuredInput},
     audio::Audio,
     config::{Settings, default_eq},
     dsp::{eq_suggestion, manual_eq},
     engine,
     report::Report,
 };
-use std::cell::OnceCell;
+use serde_json::Value;
+use std::{cell::RefCell, sync::Arc};
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
 pub struct Session {
-    input: Audio,
+    input: Arc<Audio>,
     reference: Option<Analysis>,
     raw: Option<Audio>,
     raw_measurement: Option<Analysis>,
     report: Option<Report>,
     raw_reference_stale: bool,
-    input_measurement: OnceCell<Analysis>,
+    input_measurement: RefCell<Option<MeasuredInput>>,
 }
 
 impl Session {
@@ -38,12 +43,43 @@ impl Session {
         if let Some(measurement) = &self.raw_measurement {
             return eq_suggestion::mastering_proposal(measurement, &p, &s.mode);
         }
-        if self.input_measurement.get().is_none() {
-            let _ = self
-                .input_measurement
-                .set(analysis::analyze(&self.input, &p)?);
+        let mut input = self.input_measurement.borrow_mut();
+        if input.is_none() {
+            *input = Some(MeasuredInput::measure(self.input.clone(), &p)?);
         }
-        eq_suggestion::mastering_proposal(self.input_measurement.get().unwrap(), &p, &s.mode)
+        eq_suggestion::mastering_proposal(input.as_ref().unwrap().analysis(), &p, &s.mode)
+    }
+
+    fn master_source(
+        &self,
+        settings: &Settings,
+        profile: &Value,
+        progress: &dyn Fn(f32, &str),
+    ) -> anyhow::Result<engine::Mastered> {
+        let cache = self.input_measurement.borrow();
+        if let Some(measured) = cache
+            .as_ref()
+            .filter(|item| item.matches(&self.input, profile))
+        {
+            engine::master_analyzed(
+                measured,
+                settings,
+                self.reference.as_ref(),
+                "browser-track",
+                progress,
+                &|| false,
+            )
+        } else {
+            engine::master(
+                &self.input,
+                settings,
+                profile,
+                self.reference.as_ref(),
+                "browser-track",
+                progress,
+                &|| false,
+            )
+        }
     }
 
     fn export_source(&self) -> anyhow::Result<&Audio> {
@@ -73,7 +109,7 @@ impl Session {
     pub fn new(samples: Vec<f32>, rate: u32, channels: u32) -> Result<Session, JsValue> {
         import_limits::validate(samples.len(), rate, channels).map_err(failure)?;
         // Own the binding's input allocation instead of copying a whole track again.
-        let input = Audio::new(samples, rate, channels as usize).map_err(failure)?;
+        let input = Arc::new(Audio::new(samples, rate, channels as usize).map_err(failure)?);
         Ok(Self {
             input,
             reference: None,
@@ -81,7 +117,7 @@ impl Session {
             raw_measurement: None,
             report: None,
             raw_reference_stale: false,
-            input_measurement: OnceCell::new(),
+            input_measurement: RefCell::new(None),
         })
     }
 
@@ -109,11 +145,9 @@ impl Session {
     pub fn analyze(&self, json: &str) -> Result<String, JsValue> {
         let s = settings(json).map_err(failure)?;
         let p = profile(&s.profile).map_err(failure)?;
-        let a = analysis::analyze(&self.input, &p).map_err(failure)?;
-        let json = serde_json::to_string(&a).map_err(failure)?;
-        if self.input_measurement.get().is_none() {
-            let _ = self.input_measurement.set(a);
-        }
+        let measured = MeasuredInput::measure(self.input.clone(), &p).map_err(failure)?;
+        let json = serde_json::to_string(measured.analysis()).map_err(failure)?;
+        self.input_measurement.replace(Some(measured));
         Ok(json)
     }
 
@@ -128,16 +162,7 @@ impl Session {
         let cb = |value: f32, text: &str| {
             let _ = progress.call2(&JsValue::NULL, &value.into(), &text.into());
         };
-        let mastered = engine::master(
-            &self.input,
-            &s,
-            &p,
-            self.reference.as_ref(),
-            "browser-track",
-            &cb,
-            &|| false,
-        )
-        .map_err(failure)?;
+        let mastered = self.master_source(&s, &p, &cb).map_err(failure)?;
         let raw_analysis = mastered.report.output.clone();
         self.raw_measurement = Some(raw_analysis.clone());
         self.raw = Some(mastered.audio);

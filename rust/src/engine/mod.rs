@@ -3,7 +3,7 @@ mod planning;
 mod tonal_correction;
 use crate::clock::Instant;
 use crate::{
-    analysis::{self, Analysis, transients},
+    analysis::{self, Analysis, MeasuredInput, transients},
     audio::Audio,
     config::Settings,
     dsp::{limiter, manual_eq},
@@ -26,11 +26,53 @@ pub fn master(
     progress: &dyn Fn(f32, &str),
     cancel: &dyn Fn() -> bool,
 ) -> Result<Mastered> {
+    master_input(
+        (input, profile, None),
+        settings,
+        reference,
+        file,
+        progress,
+        cancel,
+    )
+}
+
+/// Takes measurements only together with their original PCM and resolved profile.
+pub fn master_analyzed(
+    source: &MeasuredInput,
+    settings: &Settings,
+    reference: Option<&Analysis>,
+    file: &str,
+    progress: &dyn Fn(f32, &str),
+    cancel: &dyn Fn() -> bool,
+) -> Result<Mastered> {
+    master_input(
+        (source.audio(), source.profile(), Some(source.analysis())),
+        settings,
+        reference,
+        file,
+        progress,
+        cancel,
+    )
+}
+
+fn master_input(
+    (input, profile, measured): (&Audio, &Value, Option<&Analysis>),
+    settings: &Settings,
+    reference: Option<&Analysis>,
+    file: &str,
+    progress: &dyn Fn(f32, &str),
+    cancel: &dyn Fn() -> bool,
+) -> Result<Mastered> {
     settings.validate()?;
     ensure!(!cancel(), "Cancelled");
     let start = Instant::now();
-    progress(0.02, "Analyzing input");
-    let input_analysis = analysis::analyze(input, profile)?;
+    let input_analysis = if let Some(measured) = measured {
+        progress(0.02, "Reusing input analysis");
+        measured.clone()
+    } else {
+        progress(0.02, "Analyzing input");
+        analysis::analyze(input, profile)?
+    };
     let requested = settings
         .target_lufs
         .unwrap_or_else(|| profiles::number(profile, &["lufs", &settings.mode], -14.));

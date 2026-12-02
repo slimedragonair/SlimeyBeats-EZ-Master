@@ -389,6 +389,7 @@ impl MasterCraftApp {
                 index: i,
                 path: track.path.clone(),
                 audio: track.recovered_source.clone(),
+                previous: track.result.clone(),
                 eq: self.track_eq(i),
             })
             .collect()
