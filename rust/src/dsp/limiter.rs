@@ -113,11 +113,15 @@ fn apply(input: &Audio, pre_gain: f64, gains: &[f32]) -> Audio {
 }
 pub fn guard(audio: &mut Audio, ceiling: f64) -> Result<f64> {
     let measured = meters::measure(audio)?;
-    let trim = (ceiling - 0.08 - measured.true_peak_dbtp).min(0.);
+    let trim = guard_trim(measured.true_peak_dbtp, ceiling);
     if trim < 0. {
         audio.gain(trim);
     }
     Ok(trim)
+}
+
+pub(crate) fn guard_trim(true_peak_dbtp: f64, ceiling: f64) -> f64 {
+    (ceiling - 0.08 - true_peak_dbtp).min(0.)
 }
 
 pub fn limit(

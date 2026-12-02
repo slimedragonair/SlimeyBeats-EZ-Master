@@ -29,3 +29,19 @@ available, separate from the exported audio report. The shared curve in
 without supporting octave measurements. The upper-treble detector can still
 propose a bounded cut from direct evidence. Applying a proposal remains
 explicit, and the algorithm does not infer instruments or restore missing detail.
+
+Native preview preparation shares the already measured automatic master when
+manual EQ is inactive and the output peak guard would make no change. Active
+EQ or required peak trim still uses the full render and verification path.
+
+For a local quality check, the opt-in `mastering_quality_probe` example times
+decode, Analyze, native Master preview, and checked WAV 24-bit and MP3 exports.
+Pass a new output directory, a repetition count, and one or more local audio
+files. It saves aligned, loudness-matched A/B excerpts from the same automatic
+master, where B applies the proposed EQ. Keep the generated audio and reports
+outside the repository. They support listening comparisons; measured
+loudness and true peak do not decide whether the tone is preferable.
+
+```text
+cargo run --locked --release --no-default-features --manifest-path rust/Cargo.toml --example mastering_quality_probe -- NEW_OUTPUT_DIR 2 "mix.wav"
+```
