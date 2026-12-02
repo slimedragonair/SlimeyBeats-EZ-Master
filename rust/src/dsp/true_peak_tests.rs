@@ -99,3 +99,21 @@ fn silence_is_zero_and_stereo_matches_channel_maximum() {
     }
     assert!((peak(&mono, 0.) - peak(&stereo, 0.)).abs() < 1e-7);
 }
+
+#[test]
+fn peak_only_matches_full_report_bits_across_rates_channels_and_edge_transients() {
+    for rate in [8_000, 44_100, 48_000, 96_000, 192_000, 384_000] {
+        for channels in [1, 2] {
+            let mut audio = near_nyquist(4097, channels);
+            audio.sample_rate = rate;
+            audio.samples[channels - 1] = 0.98;
+            let last = audio.samples.len() - 1;
+            audio.samples[last] = -0.95;
+            assert_eq!(
+                meters::true_peak_dbtp(&audio).unwrap().to_bits(),
+                meters::measure(&audio).unwrap().true_peak_dbtp.to_bits(),
+                "{rate} Hz, {channels} channels"
+            );
+        }
+    }
+}

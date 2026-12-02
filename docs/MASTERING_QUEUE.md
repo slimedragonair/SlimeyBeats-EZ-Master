@@ -59,6 +59,18 @@ time. All matched excerpts and corresponding WAV/MP3 deliveries were
 byte-identical before and after the shortcut. Analyze and Export were timed
 separately and did not receive an algorithm change.
 
+Native Export now borrows prepared PCM when the output rate is unchanged and
+the peak guard needs no attenuation. It only allocates a new copy when
+resampling, trimming or retrying an encode requires owned samples. The
+pre-encode guard uses the same true-peak reconstruction as the full report.
+Final files are still decoded and fully measured before saving.
+
+A follow-up Windows release benchmark compared three WAV and MP3 saves for
+each of three real mixes, plus a hot resampled WAV/FLAC/MP3 control. All 21
+corresponding files and decoded measurements matched the previous build.
+The hot MP3 still needed two passes. In the main timing run MP3 took about
+7% less time; WAV wall times varied by run and source.
+
 For a local quality check, the opt-in `mastering_quality_probe` example times
 decode, Analyze, native Master preview, and checked WAV 24-bit and MP3 exports.
 Pass a new output directory, a repetition count, and one or more local audio

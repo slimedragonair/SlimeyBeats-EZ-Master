@@ -34,6 +34,29 @@ pub fn integrated(audio: &Audio) -> Result<f64> {
     })
 }
 
+fn sample_peak(audio: &Audio) -> f64 {
+    audio
+        .samples
+        .iter()
+        .map(|x| x.abs() as f64)
+        .fold(0., f64::max)
+}
+
+fn reconstructed_peak(audio: &Audio, meter: &EbuR128, sample_peak: f64) -> Result<f64> {
+    let mut peak = sample_peak;
+    for channel in 0..audio.channels {
+        peak = peak.max(meter.true_peak(channel as u32)?);
+    }
+    Ok(crate::dsp::true_peak::peak(audio, peak))
+}
+
+/// Same reconstruction as the full report, without computing loudness or stereo statistics.
+pub(crate) fn true_peak_dbtp(audio: &Audio) -> Result<f64> {
+    let mut meter = EbuR128::new(audio.channels as u32, audio.sample_rate, Mode::TRUE_PEAK)?;
+    meter.add_frames_f32(&audio.samples)?;
+    Ok(db(reconstructed_peak(audio, &meter, sample_peak(audio))?))
+}
+
 pub fn measure(audio: &Audio) -> Result<Metrics> {
     let mut meter = EbuR128::new(
         audio.channels as u32,
@@ -47,16 +70,8 @@ pub fn measure(audio: &Audio) -> Result<Metrics> {
     } else {
         -70.0
     };
-    let mut peak = 0_f64;
-    for ch in 0..audio.channels {
-        peak = peak.max(meter.true_peak(ch as u32)?);
-    }
-    let sample_peak = audio
-        .samples
-        .iter()
-        .map(|x| x.abs() as f64)
-        .fold(0_f64, f64::max);
-    peak = crate::dsp::true_peak::peak(audio, peak.max(sample_peak));
+    let sample_peak = sample_peak(audio);
+    let peak = reconstructed_peak(audio, &meter, sample_peak)?;
     let rms = db(audio.rms());
     let mut dc = vec![0.0; audio.channels];
     let (mut ll, mut rr, mut lr) = (0.0, 0.0, 0.0);
@@ -75,12 +90,12 @@ pub fn measure(audio: &Audio) -> Result<Metrics> {
     }
     Ok(Metrics {
         integrated_lufs: lufs,
-        true_peak_dbtp: db(peak.max(sample_peak)),
+        true_peak_dbtp: db(peak),
         sample_peak_dbfs: db(sample_peak),
         lra_lu: meter.loudness_range().unwrap_or(0.0),
         rms_dbfs: rms,
         crest_db: db(sample_peak) - rms,
-        plr_db: db(peak.max(sample_peak)) - lufs,
+        plr_db: db(peak) - lufs,
         correlation: if ll * rr > 1e-20 {
             (lr / (ll * rr).sqrt()).clamp(-1., 1.)
         } else {

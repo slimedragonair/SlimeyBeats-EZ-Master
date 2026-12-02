@@ -7,6 +7,7 @@ use crate::{
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 use std::{
+    borrow::Cow,
     io::Write,
     path::{Path, PathBuf},
 };
@@ -122,8 +123,7 @@ pub fn export(
 ) -> Result<Vec<Value>> {
     std::fs::create_dir_all(&s.out_dir)
         .with_context(|| format!("Create {}", s.out_dir.display()))?;
-    let mut working = resample(audio, s.output_sr, &s.out_dir)?;
-    limiter::guard(&mut working, s.ceiling_dbtp)?;
+    let working = prepare_delivery(audio, s)?;
     let name = input_path.file_stem().unwrap_or_default().to_string_lossy();
     let mut results = Vec::new();
     for format in &s.formats {
@@ -139,7 +139,9 @@ pub fn export(
             }
         );
         let temp = temporary(&s.out_dir, &format!(".{ext}"))?;
-        let mut source = working.clone();
+        // An encoding retry owns its attenuation. Other formats still start
+        // from the same prepared PCM and borrow it on the first pass.
+        let mut source = Cow::Borrowed(working.as_ref());
         let mut passes = 0;
         let metrics = loop {
             passes += 1;
@@ -153,7 +155,9 @@ pub fn export(
                 passes < 5,
                 "Decoded export still exceeds the ceiling after {passes} encodes"
             );
-            source.gain(s.ceiling_dbtp - 0.15 - measured.true_peak_dbtp);
+            source
+                .to_mut()
+                .gain(s.ceiling_dbtp - 0.15 - measured.true_peak_dbtp);
             ensure!(!cancel(), "Cancelled");
         };
         ensure!(!cancel(), "Cancelled");
@@ -164,6 +168,24 @@ pub fn export(
     }
     Ok(results)
 }
+
+fn prepare_delivery<'a>(audio: &'a Audio, settings: &Settings) -> Result<Cow<'a, Audio>> {
+    let mut working = if settings.output_sr == 0 || settings.output_sr == audio.sample_rate {
+        Cow::Borrowed(audio)
+    } else {
+        Cow::Owned(resample(audio, settings.output_sr, &settings.out_dir)?)
+    };
+    let trim = limiter::guard_trim(meters::true_peak_dbtp(&working)?, settings.ceiling_dbtp);
+    if trim < 0. {
+        working.to_mut().gain(trim);
+    }
+    Ok(working)
+}
+
+#[cfg(test)]
+#[path = "export_tests.rs"]
+mod tests;
+
 pub fn write_json(path: &Path, value: &impl serde::Serialize) -> Result<()> {
     let dir = path
         .parent()
