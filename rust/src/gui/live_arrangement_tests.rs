@@ -1,6 +1,8 @@
 //! Synthetic native source output: no output device or physical playback claim.
 #[path = "live_arrangement_allocation_tests.rs"]
 mod allocations;
+#[path = "live_arrangement_audition_tests.rs"]
+mod audition;
 use super::*;
 use crate::{
     audio::Audio,

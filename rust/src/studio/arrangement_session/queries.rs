@@ -7,6 +7,12 @@ use anyhow::{Context, Result, ensure};
 
 const MAX_ENVELOPE_BINS: usize = 16_384;
 
+fn envelope_offset(frames: usize, index: usize, bins: usize) -> usize {
+    // Browser WASM has 32-bit usize: a legal long clip times a wide
+    // envelope can overflow even though every final boundary fits.
+    ((index as u64 * frames as u64) / bins as u64) as usize
+}
+
 impl ArrangementSession {
     pub fn waveform(&self, asset_id: &str, range: FrameRange, bins: usize) -> Result<Waveform> {
         let audio = self
@@ -23,10 +29,11 @@ impl ArrangementSession {
         );
         let frames = (range.end_frame - range.start_frame) as usize;
         let bins = bins.min(frames);
+        let boundary = |index| range.start_frame as usize + envelope_offset(frames, index, bins);
         let peaks = (0..bins)
             .map(|index| {
-                let first = range.start_frame as usize + index * frames / bins;
-                let last = range.start_frame as usize + (index + 1) * frames / bins;
+                let first = boundary(index);
+                let last = boundary(index + 1);
                 audio.samples[first * audio.channels..last * audio.channels]
                     .iter()
                     .fold(
@@ -75,5 +82,17 @@ impl ArrangementSession {
             frequencies,
             gain_db,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn wide_envelope_of_three_minute_track_keeps_exact_boundaries() {
+        let frames = 8_630_400;
+        let bins = 768;
+        assert!((frames as u64 * bins as u64) > u64::from(u32::MAX));
+        assert_eq!(super::envelope_offset(frames, 512, bins), 5_753_600);
+        assert_eq!(super::envelope_offset(frames, 768, bins), frames);
     }
 }

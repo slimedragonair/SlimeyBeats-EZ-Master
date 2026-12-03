@@ -1,4 +1,5 @@
 //! Non-destructive clip arrangements over immutable audio assets.
+mod audition;
 mod budget;
 mod edits;
 mod eq_processor;
@@ -13,6 +14,7 @@ mod snap;
 mod sources;
 mod target;
 
+pub use audition::{AuditionMatch, match_range, reference_loudness, rendered_loudness};
 pub use budget::MAX_METADATA_BYTES;
 pub(crate) use budget::check as check_metadata;
 pub(crate) use budget::serialized_bytes;

@@ -97,7 +97,7 @@ export function createArrangementStudioWorkspace({ createAdapter, legacyPlayback
         $("clock").textContent = `${time(seconds)} / ${time(duration)}`;
         $("seek").max = duration || 1; $("seek").value = seconds;
         $("quick-mix-row").hidden = true;
-        $("compare-state").textContent = "A Before last edit · B Arrangement preview · levels are not matched";
+        $("compare-state").textContent = `A Before last edit · B Arrangement preview · ${source?.match ? "loudness matched for listening" : "levels are not matched"}`;
         $("before").querySelector(".compare-long").textContent = "A · Before last edit";
         $("before").setAttribute("aria-label", "A · Before last edit");
         $("after").querySelector(".compare-long").textContent = "B · Arrangement";

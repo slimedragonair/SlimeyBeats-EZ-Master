@@ -2,6 +2,7 @@
 // captures a silent side branch; product processing and messages are unchanged.
 const audit = window.arrangementAudit = { actions: [], renderBlocks: 0, edits: [], latest: null, preparations: [], proposals: [], measuredOutputs: [], outputs: [], pcm: [], frames: 0 };
 audit.deliveries = []; audit.sourceClock = [];
+audit.failures = [];
 const blobTypes = new Map(), createUrl = URL.createObjectURL;
 URL.createObjectURL = function (blob) { const url = createUrl.call(this, blob); blobTypes.set(url, blob.type); return url; };
 const anchorClick = HTMLAnchorElement.prototype.click;
@@ -24,6 +25,7 @@ window.Worker = class extends NativeWorker {
         };
         this.addEventListener("message", ({ data }) => {
             const action = requests.get(data.id); requests.delete(data.id);
+            if (data.error) audit.failures.push({ action, error: data.error });
             if (data.value?.arrangement) audit.latest = data.value;
             if (action === "prepare" && data.value) audit.preparations.push(data.value);
             if (action === "measure-encoded" && data.value) audit.measuredOutputs.push(data.value);

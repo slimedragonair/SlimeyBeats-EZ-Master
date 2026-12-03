@@ -10,6 +10,7 @@ import { setText } from "./arrangement-timeline-fields.js";
 import { wireArrangementTrackPicker } from "./arrangement-track-picker.js";
 import { wireArrangementClipMove } from "./arrangement-clip-move.js";
 import { wireArrangementClipActions } from "./arrangement-clip-actions.js";
+import { wireArrangementAudition } from "./arrangement-audition.js";
 
 const MAX_ENVELOPES = 256;
 const MAX_ENVELOPE_REQUESTS = 4;
@@ -213,6 +214,8 @@ export function createArrangementTimeline(host, {
     const eq = wireArrangementEq(host, { model: () => model, getState: state, adapter, defaults, command, run: userRun, repaint, notice });
     const project = wireArrangementProject(host, { adapter, getState: state, run: userRun, adopt, pause: () => transport?.pause(), notice });
     const lockedEditing = () => busy || !exposed || !usable() || !isEditable();
+    const audition = wireArrangementAudition(host, { model, getSource: () => transport,
+        locked: () => lockedEditing() || !previewCurrent, repaint, run: userRun, notice });
     const picker = wireArrangementTrackPicker(host, { model: () => model, locked: lockedEditing,
         restoreFocus: () => restoreActionFocus("browse-tracks"),
         selectLane: id => { chooseTrack(id); model.revealClip(model.selectedClip); repaint(true); },
@@ -258,7 +261,7 @@ export function createArrangementTimeline(host, {
         setText($("edit-selected"), selectedLabel); $("edit-selected").title = selectedLabel;
         setText($("selection"), model.hasRange ? `Selection ${frameSeconds(model.start, model.rate)}–${frameSeconds(model.end, model.rate)} s · frames ${model.start}–${model.end}, end exclusive`
             : "No time range selected.");
-        view.sync(model, { assets: snapshot.assets, busy: locked }); inspector.sync(); importer.sync(); eq.sync(); project.sync(); picker.sync(); mover.sync(); clipActions.sync();
+        view.sync(model, { assets: snapshot.assets, busy: locked }); inspector.sync(); importer.sync(); eq.sync(); project.sync(); picker.sync(); mover.sync(); clipActions.sync(); audition.sync();
         restoreActionFocus();
     }
     for (const mode of ["move", "select"]) $("mode-" + mode).onclick = () => { if (!busy) { interaction.cancel(); model.mode = mode; sync(); } };

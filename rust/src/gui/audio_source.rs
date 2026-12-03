@@ -200,7 +200,8 @@ impl Iterator for ABSource {
                 && let Some(range) = self.loop_range
             {
                 let position = (self.cursor / self.channels).saturating_sub(self.latency_frames());
-                if position < range.start || position >= range.end {
+                let seeking = self.arrangement.as_ref().is_some_and(|path| path.seeking());
+                if !seeking && (position < range.start || position >= range.end) {
                     // Both A and B (including live DSP history/delay) move at
                     // once. Retain listening gain and the A/B crossfade state.
                     self.prime_frame(range.start, false);

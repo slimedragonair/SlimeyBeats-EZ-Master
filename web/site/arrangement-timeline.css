@@ -85,6 +85,8 @@
 .arr-clip-time-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .arr-clip-time-actions button { padding-inline: 6px; }
 .arr-clip-footer > button[type="submit"] { flex: 1; }
+.arr-audition > button { flex: 1 1 115px; }
+[data-arr="audition-range"] input { font-size: 16px; }
 .arrangement-timeline .arr-delete-clip { color: #fff0f4; background: #732544; border-color: #df93ae; }
 @media (max-width: 680px) {
  .arr-lanes { --arr-track-width: 96px; max-height: 360px; }

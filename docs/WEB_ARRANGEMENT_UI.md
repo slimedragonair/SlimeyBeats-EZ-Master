@@ -117,6 +117,16 @@ server source/import and mix/voice controls remained reachable.
    action can be undone. **Selected clip · exact timing** still offers source
    offsets, edge extension and the other detailed clip settings.
 
+In **Local** mode, select a time range or enter precise times under **Set
+listening range**. **Loop selection** repeats at least 0.1 seconds of the
+current side. **Match A/B loudness** compares up to 30 seconds at the same song
+time in Before last edit and the current arrangement, and lowers the louder
+side during listening only. It needs at least 0.4 seconds of audible material
+on both sides. Moving the selection or editing the project clears the match.
+The displayed loop remains fixed until toggled off; it does not affect export
+or history. Server preview streams do not support these two listening controls
+in this development build; Snap works with either engine.
+
 ## Coordinate and interaction rules
 
 Clip `start_frame`/exclusive `end_frame` are song coordinates.

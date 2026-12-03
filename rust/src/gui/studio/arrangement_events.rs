@@ -50,6 +50,8 @@ impl Studio {
                     self.arrangement.origin = Some(ready.origin);
                     self.arrangement.options = ready.options;
                     self.arrangement.gesture = None;
+                    self.arrangement.audition_loop = None;
+                    self.arrangement.audition_match = None;
                     self.arrangement.sent_epoch =
                         playback.is_ok().then_some(self.arrangement.editor.epoch);
                     self.arrangement.rendered_epoch = None;
@@ -94,6 +96,13 @@ impl Studio {
                     );
                     self.remember_legacy_playback();
                     self.player.load_arrangement(reference.clone(), *player)?;
+                    if let Some((epoch, selection, matched)) = self.arrangement.audition_match
+                        && epoch == self.arrangement.editor.epoch
+                        && selection == self.arrangement.editor.selection
+                    {
+                        self.player
+                            .set_match(matched.before_lufs, matched.after_lufs);
+                    }
                     self.arrangement.reference = Some(reference);
                     self.arrangement.sent_epoch = Some(epoch);
                     self.player
@@ -118,6 +127,22 @@ impl Studio {
                         .accept_suggestion(epoch, &target, *proposal)?;
                     self.status =
                         "EQ proposal ready for the visible target. Apply curve to hear it.".into();
+                }
+                Change::AuditionMatch {
+                    epoch,
+                    selection,
+                    matched,
+                } => {
+                    ensure!(
+                        self.page == Page::Tracks
+                            && self.arrangement.editor.epoch == epoch
+                            && self.arrangement.editor.selection == selection,
+                        "The listening range or arrangement changed. Match the current A and B again."
+                    );
+                    self.player
+                        .set_match(matched.before_lufs, matched.after_lufs);
+                    self.arrangement.audition_match = Some((epoch, selection, matched));
+                    self.status = "A/B loudness matched for listening. Export is unchanged.".into();
                 }
                 Change::Rendered {
                     epoch,

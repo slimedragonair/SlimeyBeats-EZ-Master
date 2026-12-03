@@ -15,6 +15,11 @@ browser use the same edit and scoped-EQ model. See [core](ARRANGEMENT_CORE.md),
    time interval. Exact position/source-in/source-out fields provide a keyboard
    alternative. Track/clip names, levels, track balance, mute/solo, clip fades,
    track order, split, duplicate and deletion have explicit controls.
+   **Snap** aligns dragged edges to the playhead or a nearby clip. **Loop selection**
+   repeats a range of at least 0.1 seconds. **Match A/B loudness** measures up to
+   30 seconds of the same song time in Initial import and Current tracks.
+   Matching only turns the louder side down for listening; edits and exports
+   retain their actual levels. A new edit or selection invalidates the match.
 3. Choose **Mix EQ**, a track's **EQ** action, or **EQ this clip**. Enable
    **Only selected time range** for section EQ. Whole-song and track ranges use
    song time. Clip ranges stay attached to original source samples after moves,

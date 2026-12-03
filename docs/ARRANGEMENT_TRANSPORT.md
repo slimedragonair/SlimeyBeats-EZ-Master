@@ -66,8 +66,20 @@ from `arrangement-preview.js` and `audio/arrangement-sink.js`. Metadata response
 contain no PCM. Explicit preview preparation installs requested geometry
 immediately, including an empty Before side while paused. The persistent facade
 keeps B identity/duration stable and exposes `side_duration_frames` separately.
-A is **Before last edit**, without loudness matching. Playing A/B preserves
-running state; paused selection remains paused. Stop invalidates late resumes.
+A is **Before last edit**. Playing A/B preserves running state; paused
+selection remains paused. Stop invalidates late resumes. Local **Loop
+selection** wraps end-exclusive project frame bounds on the worker and
+queues exact start frames for the worklet clock. **Match A/B loudness** meters
+up to 30 seconds of shared song time with the Rust integrated loudness meter.
+Only the listening gain changes; revision or selection changes clear the
+match. Server streams do not yet support these two audition controls.
+
+Development check, December 3, 2026: native callback output for a private
+48 kHz song with a deliberate −6 dB clip edit matched within 0.01 LU. Local
+Chromium at 390 and 1100 pixels looped the same 30–32 second range, compared
+both sides while playing, applied a live edit, and cleared a stale match on
+Undo. This exercised real native-source and browser-worklet samples without
+opening a physical output device or sending private audio to a server.
 
 Fast faders and fixed-scope existing EQ update the running shared player without
 seeking or rendering a song. Structural changes use bounded worker preparation,

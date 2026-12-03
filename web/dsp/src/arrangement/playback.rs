@@ -65,8 +65,49 @@ impl BrowserArrangement {
 
 #[wasm_bindgen]
 impl BrowserArrangement {
+    pub fn audition_match(&self, expected: u64, selection: &str) -> Result<String, JsValue> {
+        use mastercraft::studio::arrangement::{AuditionMatch, match_range, rendered_loudness};
+        let operation = || -> Result<String> {
+            self.session.check_revision(expected)?;
+            let a = self.session.before();
+            let b = self.session.document();
+            let range = match_range(
+                b.sample_rate,
+                a.duration_frames().min(b.duration_frames()),
+                serde_json::from_str(selection)?,
+            )?;
+            let measure = |document| {
+                rendered_loudness(
+                    document,
+                    self.session.assets(),
+                    self.session.render_options(),
+                    range,
+                    &|| false,
+                )
+            };
+            Ok(serde_json::to_string(&AuditionMatch::new(
+                measure(a)?,
+                measure(b)?,
+                range,
+            ))?)
+        };
+        operation().map_err(failure)
+    }
     pub fn prepare(&mut self, expected: u64, side: &str, frame: u64) -> Result<String, JsValue> {
         self.prepare_checked(expected, side, frame).map_err(failure)
+    }
+    pub fn loop_wrap(
+        &mut self,
+        expected: u64,
+        side: &str,
+        frame: u64,
+    ) -> Result<Option<String>, JsValue> {
+        if self.session.revision() != expected {
+            return Ok(None);
+        }
+        self.prepare_checked(expected, side, frame)
+            .map(Some)
+            .map_err(failure)
     }
     pub fn playback_info(&self) -> Result<String, JsValue> {
         self.playback_state().map_err(failure)

@@ -186,6 +186,12 @@ fn sync(studio: &mut Studio, ctx: &egui::Context) {
         if studio.arrangement.sent_epoch != Some(studio.arrangement.editor.epoch)
             && let Some(document) = studio.arrangement.editor.document()
         {
+            studio.arrangement.audition_match = None;
+            studio
+                .player
+                .controls
+                .matched
+                .store(false, Ordering::Relaxed);
             match studio.player.set_arrangement(
                 document,
                 &studio.arrangement.editor.assets,

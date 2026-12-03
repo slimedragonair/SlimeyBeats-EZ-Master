@@ -47,10 +47,17 @@ self.onmessage = ({ data: m }) => {
                     case "waveform": value = JSON.parse(session.waveform(m.asset_id, integer(m.start_frame), integer(m.end_frame), m.bins)); break;
                     case "eq-response": value = JSON.parse(session.eq_response(JSON.stringify(m.effect))); break;
                     case "suggest-eq": value = JSON.parse(session.suggest_eq(integer(m.expectedRevision), JSON.stringify(m.target), m.profile || "neutral", m.exclude_eq_id || "")); break;
+                    case "audition-match": value = JSON.parse(session.audition_match(integer(m.expectedRevision), JSON.stringify(m.selection ?? null))); break;
                     case "prepare": value = JSON.parse(session.prepare(integer(m.expectedRevision), m.side, integer(m.frame))); break;
+                    case "loop-wrap": {
+                        // While a revision settles, don't try to re-prime its predecessor.
+                        const next = session.loop_wrap(integer(m.expectedRevision), m.side, integer(m.frame));
+                        value = next ? JSON.parse(next) : null;
+                        break;
+                    }
                     case "playback-info": value = JSON.parse(session.playback_info()); break;
                     case "render-block": {
-                        const frames = session.render_block(2048);
+                        const frames = session.render_block(m.frames ?? 2048);
                         const length = session.block_len();
                         const buffer = m.buffer?.byteLength >= length * 4 ? m.buffer : new ArrayBuffer(length * 4);
                         new Float32Array(buffer, 0, length).set(new Float32Array(wasm.memory.buffer, session.block_ptr(), length));

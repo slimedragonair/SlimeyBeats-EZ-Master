@@ -1,11 +1,45 @@
 //! Explicit listening and analysis jobs; no action here exports a delivery file.
 use super::{arrangement_runtime::Change, jobs::Change as StudioChange, state::Studio};
-use crate::studio::arrangement::{ArrangementPlayer, RenderOptions, ScopedEq};
+use crate::studio::arrangement::{
+    ArrangementPlayer, AuditionMatch, RenderOptions, ScopedEq, match_range, reference_loudness,
+    rendered_loudness,
+};
 use anyhow::ensure;
 use eframe::egui;
 use std::sync::{Arc, atomic::Ordering};
 
 impl Studio {
+    pub(super) fn measure_arrangement_match(&mut self, ctx: &egui::Context) {
+        let Some(document) = self.arrangement.editor.document().cloned() else {
+            return;
+        };
+        let Some(reference) = self.arrangement.reference.clone() else {
+            return;
+        };
+        let selection = self.arrangement.editor.selection;
+        let epoch = self.arrangement.editor.epoch;
+        let assets = self.arrangement.editor.assets.clone();
+        let options = self.arrangement.options.clone();
+        self.begin(ctx, "Measuring A and B for listening", move |cancel, _| {
+            let range = match_range(
+                document.sample_rate,
+                document.duration_frames().min(reference.frames() as u64),
+                selection,
+            )?;
+            let matched = AuditionMatch::new(
+                reference_loudness(&reference, range)?,
+                rendered_loudness(&document, &assets, &options, range, &|| {
+                    cancel.load(Ordering::Relaxed)
+                })?,
+                range,
+            );
+            Ok(StudioChange::Arrangement(Box::new(Change::AuditionMatch {
+                epoch,
+                selection,
+                matched,
+            })))
+        });
+    }
     pub(super) fn prepare_arrangement_player(&mut self, ctx: &egui::Context) {
         if self.busy() {
             return;

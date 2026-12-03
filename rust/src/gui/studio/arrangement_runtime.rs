@@ -9,7 +9,9 @@ use crate::{
     audio::Audio,
     dsp::eq_suggestion::EqSuggestion,
     studio::{
-        arrangement::{Arrangement, ArrangementPlayer, RenderOptions, ScopedEq},
+        arrangement::{
+            Arrangement, ArrangementPlayer, AuditionMatch, FrameRange, RenderOptions, ScopedEq,
+        },
         arrangement_project::ArrangementSnapshot,
     },
 };
@@ -32,6 +34,8 @@ pub(super) struct NativeArrangement {
     pub promote: bool,
     pub position: f64,
     pub after: bool,
+    pub audition_loop: Option<FrameRange>,
+    pub audition_match: Option<(u64, Option<FrameRange>, AuditionMatch)>,
     pub legacy_position: f64,
     pub legacy_after: bool,
     pub profile: String,
@@ -57,6 +61,8 @@ impl Default for NativeArrangement {
             promote: false,
             position: 0.,
             after: true,
+            audition_loop: None,
+            audition_match: None,
             legacy_position: 0.,
             legacy_after: true,
             profile: "neutral".into(),
@@ -91,6 +97,11 @@ pub enum Change {
         profile: String,
         target: ScopedEq,
         proposal: Box<EqSuggestion>,
+    },
+    AuditionMatch {
+        epoch: u64,
+        selection: Option<FrameRange>,
+        matched: AuditionMatch,
     },
     Rendered {
         epoch: u64,

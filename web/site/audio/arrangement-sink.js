@@ -25,6 +25,7 @@ class ArrangementSink extends AudioWorkletProcessor {
         let written = 0;
         while (written < out[0].length && this.queue.length) {
             const block = this.queue[0];
+            if (this.offset === 0 && Number.isSafeInteger(block.firstFrame)) this.frame = block.firstFrame;
             const pcm = block.pcm;
             const count = Math.min(out[0].length - written, block.frames - this.offset);
             for (let ch = 0; ch < out.length; ch++)

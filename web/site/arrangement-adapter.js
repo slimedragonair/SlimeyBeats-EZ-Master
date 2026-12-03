@@ -52,6 +52,10 @@ export function createArrangementAdapter({ mode = "local", remoteProject = null,
             await ready; return request("suggest-eq", { expectedRevision: expected(options), target,
                 profile: options.profile || "neutral", exclude_eq_id: options.exclude_eq_id || "" }, options);
         },
+        async auditionMatch(selection, options = {}) {
+            await ready;
+            return request("audition-match", { expectedRevision: expected(options), selection }, options);
+        },
         async previewSource(options = {}) {
             await ready; const revision = expected(options);
             const value = accept(await request("read", {}, options));

@@ -1,5 +1,6 @@
 import { arrangementEditDialogs, arrangementEditStrip } from "./arrangement-editing-template.js";
 import { arrangementClipActionsTemplate } from "./arrangement-clip-actions-template.js";
+import { arrangementAuditionTemplate } from "./arrangement-audition.js";
 
 export const arrangementTimelineTemplate = `
 <section class="arrangement-timeline" data-arr="workspace" aria-label="Multitrack arrangement" hidden>
@@ -41,6 +42,7 @@ export const arrangementTimelineTemplate = `
   <div class="arr-ruler"><span>Tracks</span><canvas data-arr="ruler" aria-hidden="true"></canvas></div><div data-arr="rows"></div>
  </div>
  <p data-arr="selection" class="arr-readout"></p>
+ ${arrangementAuditionTemplate}
  <details class="arr-timeline-help"><summary>Timeline help</summary>
   <p class="small">Tap a track or clip to select it. Use Move clip for exact placement, or drag in Drag mode. Clip edges trim the source; Escape cancels a drag. Waveforms show the source before volume or EQ. Clip and range ends are exclusive.</p>
   <p data-arr="persistence-note" class="small">Keep this page open to retain your arrangement. Legacy recovery copies do not include these tracks; project saving is not available yet.</p>
