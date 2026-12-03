@@ -151,7 +151,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 .github/ci/browser_resume.py guard --receipt '${{ runner.temp }}/resume-audit/browser-resume/receipt.json' --site '${{ runner.temp }}/resume-site'
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: ${{ runner.temp }}/resume-site
       - name: Reject a main-head advance immediately before deploy

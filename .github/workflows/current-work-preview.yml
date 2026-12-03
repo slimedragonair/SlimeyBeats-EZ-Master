@@ -105,7 +105,7 @@ jobs:
           name: current-work-preview-checks
           path: ${{ runner.temp }}/preview-checks
           if-no-files-found: warn
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           name: current-work-pages
           path: pages-root

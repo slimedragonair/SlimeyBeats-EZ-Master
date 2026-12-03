@@ -173,7 +173,7 @@ jobs:
           tar -xzf ci-build/browser-build.tar.gz
           python3 web/tools/ci_artifact.py verify --root . --kind web --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --attempt "$BUILD_ATTEMPT" --manifest ci-artifact.json
         if: github.ref == 'refs/heads/main'
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
         with:
           path: web/dist
