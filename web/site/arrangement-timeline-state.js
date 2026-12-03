@@ -40,6 +40,7 @@ export class ArrangementTimelineState {
         this.left = 0;
         this.right = EMPTY_VIEW_SECONDS * 48000;
         this.mode = "move";
+        this.snap = false;
         this.scope = "mix";
         this.rangeTarget = "lane";
         this.gesture = null;

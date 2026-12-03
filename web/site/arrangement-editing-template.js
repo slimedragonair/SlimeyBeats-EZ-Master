@@ -32,6 +32,7 @@ export const arrangementEditDialogs = `
    </div>
    <div class="arr-actions arr-move-shortcuts" role="group" aria-label="Set start time">
     <button type="button" data-arr="move-zero">Song start</button><button type="button" data-arr="move-cursor">Use playhead</button>
+    <button type="button" data-arr="move-snap" title="Align either end of the clip to a point within 0.25 seconds">Snap to nearby edge</button>
     <button type="button" data-arr="move-back" aria-label="Earlier by 0.1 seconds">−0.1 s</button><button type="button" data-arr="move-forward" aria-label="Later by 0.1 seconds">+0.1 s</button>
    </div>
    <p data-arr="move-error" class="arr-error" role="alert" hidden></p>

@@ -9,6 +9,7 @@ mod plan;
 mod playback;
 mod render;
 mod scoped_eq;
+mod snap;
 mod sources;
 mod target;
 
@@ -23,5 +24,6 @@ pub use metadata::{Arrangement, Clip, FrameRange, Lane, MAX_FRAME};
 pub use playback::ArrangementPlayer;
 pub use render::{RenderOptions, render};
 pub use scoped_eq::{EqScope, ScopedEq};
+pub use snap::snap_frame;
 pub use sources::{AssetLibrary, AssetValidationCache};
 pub use target::{TargetAudio, TargetBasis, render_eq_target};

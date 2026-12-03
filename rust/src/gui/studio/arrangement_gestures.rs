@@ -58,6 +58,7 @@ pub(super) fn update(
     editor: &mut ArrangementEditor,
     rows: &[(String, Rect)],
     ui: &egui::Ui,
+    playhead: f64,
 ) -> Result<()> {
     if ui.input(|input| input.key_pressed(egui::Key::Escape)) {
         let cancelled = gesture.take();
@@ -76,12 +77,33 @@ pub(super) fn update(
             * current.span_seconds
             * current.rate as f64)
             .round() as i128;
+        let snap = |candidate, duration, bounds| {
+            if !editor.snap {
+                return candidate;
+            }
+            let rate = current.rate as f64;
+            let tolerance = (8.0 * current.span_seconds * rate / current.plot_width.max(1.0) as f64)
+                .min(rate * 0.25)
+                .round() as u64;
+            editor.document().map_or(candidate, |document| {
+                crate::studio::arrangement::snap_frame(
+                    document,
+                    &current.clip.id,
+                    candidate,
+                    duration,
+                    bounds,
+                    Some((playhead * rate).round() as u64),
+                    tolerance,
+                )
+            })
+        };
         match current.kind {
             Kind::Move => {
                 let maximum =
                     crate::studio::arrangement::MAX_FRAME - current.clip.duration_frames();
                 let start =
                     (current.clip.start_frame as i128 + delta).clamp(0, maximum as i128) as u64;
+                let start = snap(start, current.clip.duration_frames(), 0..=maximum);
                 let lane = rows
                     .iter()
                     .find(|(_, rect)| pointer.y >= rect.top() && pointer.y < rect.bottom())
@@ -102,6 +124,7 @@ pub(super) fn update(
                 let start = (current.clip.start_frame as i128 + delta)
                     .clamp(minimum as i128, current.clip.end_frame as i128 - 1)
                     as u64;
+                let start = snap(start, 0, minimum..=current.clip.end_frame - 1);
                 let source_start = (current.clip.source_start_frame as i128 + start as i128
                     - current.clip.start_frame as i128) as u64;
                 editor.preview_edit(Edit::TrimClip {
@@ -118,6 +141,7 @@ pub(super) fn update(
                     let end = (current.clip.end_frame as i128 + delta)
                         .clamp(current.clip.start_frame as i128 + 1, maximum as i128)
                         as u64;
+                    let end = snap(end, 0, current.clip.start_frame + 1..=maximum);
                     editor.preview_edit(Edit::TrimClip {
                         clip_id: current.clip.id.clone(),
                         start_frame: current.clip.start_frame,

@@ -1,7 +1,9 @@
+import { snapFrame } from "./arrangement-snap.js";
+
 const DRAG_PIXELS = 8;
 
 export function wireArrangementTimelineInteraction(view, {
-    model, allowed, sourceFrames, repaint, selectClip, selectLane, seek, commit, nudge, shortcut,
+    model, allowed, sourceFrames, repaint, selectClip, selectLane, seek, commit, nudge, shortcut, position = () => 0,
 }) {
     const viewport = view.viewport;
     let gesture = null;
@@ -30,6 +32,7 @@ export function wireArrangementTimelineInteraction(view, {
             clip: entry?.clip, edge: event.target.closest("[data-trim]")?.dataset.trim,
             reorder: !!laneHandle, first: rect ? state.frameAt(event.clientX, rect) : 0,
             rect, dragging: false, selectedClip: state.selectedClip, selectedLane: state.selectedLane,
+            playhead: Math.round(position()),
             start: state.start, end: state.end, revision: state.revision };
         viewport.setPointerCapture(event.pointerId);
         if (laneHandle) event.preventDefault();
@@ -56,12 +59,22 @@ export function wireArrangementTimelineInteraction(view, {
         } else {
             state.selectClip(gesture.clipId);
             const delta = frame - gesture.first;
+            const snap = (candidate, options = {}) => !state.snap ? candidate : snapFrame(state, candidate, {
+                clip: gesture.clipId, playhead: gesture.playhead,
+                tolerance: Math.round(Math.min(state.rate * .25, 8 * state.span / Math.max(1, gesture.rect.width))), ...options,
+            });
             if (gesture.edge) {
                 const edge = gesture.edge === "start" ? gesture.clip.start_frame : gesture.clip.end_frame;
-                state.gesture = state.trimPreview(gesture.clipId, gesture.edge, edge + delta, sourceFrames(gesture.clip.source_id));
+                const clip = gesture.clip, source = sourceFrames(clip.source_id);
+                const min = gesture.edge === "start" ? Math.max(0, clip.start_frame - clip.source_start_frame) : clip.start_frame + 1;
+                const max = gesture.edge === "start" ? clip.end_frame - 1 : clip.start_frame + source - clip.source_start_frame;
+                state.gesture = state.trimPreview(gesture.clipId, gesture.edge, snap(edge + delta, { min, max }), source);
             } else {
                 const lane = view.laneAt(event.clientY);
-                state.gesture = state.movePreview(gesture.clipId, gesture.clip.start_frame + delta, lane?.id || gesture.laneId);
+                const duration = gesture.clip.end_frame - gesture.clip.start_frame;
+                state.gesture = state.movePreview(gesture.clipId, snap(gesture.clip.start_frame + delta, {
+                    duration, max: Number.MAX_SAFE_INTEGER - duration,
+                }), lane?.id || gesture.laneId);
             }
         }
         repaint();

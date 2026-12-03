@@ -172,6 +172,7 @@ export function createArrangementTimeline(host, {
     const inspector = wireArrangementInspector(host, { model: () => model, getState: state, command,
         position: () => Math.round(position?.() || 0), repaint, notice });
     const interaction = wireArrangementTimelineInteraction(view, { model: () => model, allowed: () => !busy && exposed && usable() && isEditable(),
+        position: () => position?.() || 0,
         sourceFrames: id => snapshot.assets.find(asset => asset.id === id)?.frames,
         repaint, selectLane: id => model.selectLane(id), selectClip: id => model.selectClip(id), seek: value => seek?.(value),
         commit: edit => void command(edit), nudge: inspector.nudge,
@@ -236,7 +237,8 @@ export function createArrangementTimeline(host, {
         $("add-zip").hidden = !snapshot.capabilities?.import_zip;
         setText($("layout"), `${snapshot.mode === "server" ? "Server" : "Local"} arrangement · ${model.rate.toLocaleString()} Hz · ${model.arrangement?.channels === 1 ? "Mono" : "Stereo"} · ${model.lanes.length} tracks`);
         $("server-buffering").hidden = snapshot.mode !== "server";
-        for (const name of ["add-files", "add-zip", "mode-move", "mode-select"]) $(name).disabled = locked || !available;
+        for (const name of ["add-files", "add-zip", "mode-move", "mode-select", "snap"]) $(name).disabled = locked || !available;
+        $("snap").setAttribute("aria-pressed", String(model.snap));
         for (const mode of ["move", "select"]) $("mode-" + mode).setAttribute("aria-pressed", String(model.mode === mode));
         $("undo").disabled = locked || !available || !snapshot.history?.can_undo;
         $("redo").disabled = locked || !available || !snapshot.history?.can_redo;
@@ -260,6 +262,7 @@ export function createArrangementTimeline(host, {
         restoreActionFocus();
     }
     for (const mode of ["move", "select"]) $("mode-" + mode).onclick = () => { if (!busy) { interaction.cancel(); model.mode = mode; sync(); } };
+    $("snap").onclick = () => { interaction.cancel(); model.snap = !model.snap; sync(); };
     const navigation = { fit: () => model.fit(), "fit-selection": () => model.fitSelection(), "zoom-in": () => model.zoom(0.5), "zoom-out": () => model.zoom(2), earlier: () => model.pan(-1), later: () => model.pan(1) };
     for (const [name, action] of Object.entries(navigation)) $(name).onclick = () => { interaction.cancel(); action(); sync(); };
     $("undo").onclick = () => history(false); $("redo").onclick = () => history(true);

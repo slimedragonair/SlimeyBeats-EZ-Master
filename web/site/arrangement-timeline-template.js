@@ -28,7 +28,8 @@ export const arrangementTimelineTemplate = `
  <div class="arr-actions arr-toolbar" role="group" aria-label="Arrangement navigation and history">
   <div class="arr-tool-group" role="group" aria-label="Timeline gesture">
    <button type="button" data-arr="mode-move" aria-pressed="true" aria-label="Drag to move clips" title="Drag to move clips">Drag</button>
-   <button type="button" data-arr="mode-select" aria-pressed="false" aria-label="Select time range" title="Select time range">Range</button></div>
+   <button type="button" data-arr="mode-select" aria-pressed="false" aria-label="Select time range" title="Select time range">Range</button>
+   <button type="button" data-arr="snap" aria-pressed="false" title="Align dragged edges to nearby clips or the playhead">Snap</button></div>
   <div class="arr-tool-group" role="group" aria-label="Edit history">
    <button type="button" data-arr="undo" disabled>Undo</button><button type="button" data-arr="redo" disabled>Redo</button></div>
   <div class="arr-tool-group arr-view-tools" role="group" aria-label="Timeline view">

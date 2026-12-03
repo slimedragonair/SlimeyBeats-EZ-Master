@@ -210,7 +210,7 @@ pub(super) fn show(
             Ok(())
         });
     painted.inner?;
-    arrangement_gestures::update(gesture, editor, &rows, ui)?;
+    arrangement_gestures::update(gesture, editor, &rows, ui, playhead)?;
     let maximum = (duration - span).max(0.);
     let mut position = start.min(maximum);
     if ui

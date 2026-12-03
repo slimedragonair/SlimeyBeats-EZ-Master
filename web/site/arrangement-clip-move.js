@@ -1,5 +1,6 @@
 import { frameNumber, frameSeconds, songTimeToFrame, trackLabel } from "./arrangement-timeline-state.js";
 import { setOptions, setText } from "./arrangement-timeline-fields.js";
+import { snapFrame } from "./arrangement-snap.js";
 
 const NUDGE_SECONDS = 0.1;
 
@@ -13,7 +14,7 @@ export function wireArrangementClipMove(host, { model, locked, position, command
         if (!dialog.open || !draft) return;
         const stale = model().revision !== draft.revision;
         if (stale && !applying) message("The arrangement changed. Cancel and open Move clip again to use its current timing.");
-        for (const name of ["move-lane", "move-start", "move-zero", "move-cursor", "move-back", "move-forward", "move-apply"])
+        for (const name of ["move-lane", "move-start", "move-zero", "move-cursor", "move-snap", "move-back", "move-forward", "move-apply"])
             $(name).disabled = applying || locked() || stale;
         $("move-cancel").disabled = applying;
     }
@@ -30,6 +31,16 @@ export function wireArrangementClipMove(host, { model, locked, position, command
     dialog.onclose = () => { if (!dialog.open) restoreFocus(); };
     $("move-zero").onclick = () => setTime(0);
     $("move-cursor").onclick = () => setTime(frameNumber(Math.max(0, Math.round(position() || 0))));
+    $("move-snap").onclick = () => {
+        try {
+            const data = model(), clip = data.clip(draft.id).clip;
+            const at = songTimeToFrame(start.value, data.rate);
+            const snapped = snapFrame(data, at, { clip: clip.id, duration: clip.end_frame - clip.start_frame,
+                playhead: Math.round(position()), tolerance: Math.round(data.rate * .25) });
+            if (snapped === at) message("No closer snap point within 0.25 seconds.");
+            else setTime(snapped);
+        } catch (failure) { message(failure.message); }
+    };
     for (const [name, direction] of [["move-back", -1], ["move-forward", 1]]) $(name).onclick = () => {
         try {
             const rate = model().rate, frame = songTimeToFrame(start.value, rate);

@@ -6,6 +6,8 @@ use eframe::egui;
 pub(super) fn show(studio: &mut Studio, ui: &mut egui::Ui, ctx: &egui::Context) {
     let compact = ui.ctx().viewport_rect().height() < 800. || ui.available_width() < 800.;
     ui.horizontal_wrapped(|ui| {
+        ui.checkbox(&mut studio.arrangement.editor.snap, "Snap")
+            .on_hover_text("While dragging, align to a nearby clip edge or playhead. Exact times stay available.");
         if ui
             .add(crystal_button::primary("Add tracks…"))
             .on_hover_text(

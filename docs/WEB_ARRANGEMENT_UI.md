@@ -106,7 +106,9 @@ server source/import and mix/voice controls remained reachable.
    **Use playhead** takes the current playback position. **Song start** and the
    0.1-second steps change the draft. **Apply move** adds one Undo step and
    preserves the source offset, duration, gain and fades. Cancel leaves the
-   arrangement as it was.
+   arrangement as it was. Turn on **Snap** to align a dragged edge to the
+   playhead or another clip; use **Snap to nearby edge** in Move clip to do it
+   without dragging. Typed times are kept unless you use the shortcut.
 4. Open **Clip actions** for the selected clip. **Split** uses the playhead,
    midpoint or a typed song time. **Trim** keeps a range within the existing
    clip without shifting other clips. **Rename** changes its label; clear the
