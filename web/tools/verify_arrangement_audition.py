@@ -118,8 +118,15 @@ def verify(browser, base, args, width):
     a('lane-gain').fill('-3')
     a('lane-update').click()
     expect(a('add-files')).to_be_enabled(timeout=30000)
-    expect(page.locator('#s-play')).to_have_text('Pause')
-    capture()
+    try:
+        expect(page.locator('#s-play')).to_have_text('Pause')
+        capture()
+    except Exception as failure:
+        raise AssertionError({
+            'width': width, 'status': a('status').text_content(),
+            'transport_error': page.locator('#s-status').text_content(),
+            'adapter': page.evaluate('()=>({actions:arrangementAudit.actions.slice(-20),failures:arrangementAudit.failures.slice(-5)})'),
+        }) from failure
     page.locator('#s-stop').click()
     a('audition-use-clip').click()
     assert page.evaluate('()=>document.documentElement.scrollWidth <= document.documentElement.clientWidth')

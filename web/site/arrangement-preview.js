@@ -64,22 +64,23 @@ export function createArrangementPreview(client, { beforePlay = () => {}, onErro
     async function pump() {
         if (pumping) { await pumping; if (queued < queueLimit() && !exhausted && playing) return pump(); return; }
         const token = generation;
+        const revision = snapshot.revision;
         const work = (async () => {
             while (!disposed && token === generation && queued < queueLimit() && !exhausted) {
                 const range = activeLoop();
                 if (range && head >= range.end_frame) {
-                    const wrapped = await client.request("loop-wrap", { expectedRevision: snapshot.revision, side, frame: range.start_frame });
+                    const wrapped = await client.request("loop-wrap", { expectedRevision: revision, side, frame: range.start_frame });
                     // An accepted edit invalidates old wrap work. Adoption below
                     // primes a fresh generation instead of auditioning mixed revisions.
                     if (!wrapped) { exhausted = true; return; }
-                    if (token !== generation || disposed) return;
+                    if (token !== generation || disposed || revision !== snapshot.revision) return;
                     head = range.start_frame;
                 }
                 const firstFrame = head;
                 const frames = range ? Math.min(BLOCK, range.end_frame - head) : BLOCK;
                 const buffer = recycled.pop();
                 const block = await client.request("render-block", { buffer, frames }, { transfer: buffer ? [buffer] : [] });
-                if (token !== generation || disposed) { recycled.push(block.buffer); return; }
+                if (token !== generation || disposed || (range && revision !== snapshot.revision)) { recycled.push(block.buffer); return; }
                 const count = Math.min(block.frames, Math.max(0, limit() - head));
                 if (range && count !== frames) throw new Error("The selected loop was not fully prepared.");
                 const final = !range && (head + count >= limit() || count < BLOCK);
@@ -207,16 +208,22 @@ export function createArrangementPreview(client, { beforePlay = () => {}, onErro
             if (signal?.aborted) throw new DOMException("Cancelled", "AbortError");
             if (disposed) throw new Error("Arrangement transport was cleared");
             const changed = snapshot?.revision !== value.revision;
+            const wasLooping = !!loop;
+            const at = Math.min(positionFrame(), value.preview.frames);
+            const resume = playing;
+            // Stop requests from the outgoing loop before the worker prepares
+            // the new revision. Otherwise its wrapped head can replace the
+            // new seek, or a short old block can end the new playback.
+            if (changed && wasLooping) { playing = false; reset(at); }
             if (changed) facade.clearMatch();
             snapshot = value;
             layout = { sample_rate: value.arrangement.sample_rate, channels: value.arrangement.channels };
             if (loop?.end_frame > value.preview.frames) loop = null;
             const current = await client.request("playback-info").catch(() => null);
-            if (current?.prepared_revision === value.revision && !(changed && loop)) {
+            if (current?.prepared_revision === value.revision && !(changed && wasLooping)) {
                 info = current; side = current.side; updateGain(); emit(); return facade;
             }
-            const token = ++operation, resume = playing;
-            const at = Math.min(positionFrame(), value.preview.frames);
+            const token = ++operation;
             const nextFrame = resume ? loopStart(at, loop) : at;
             if (pumping) await pumping;
             const next = await client.request("prepare", { expectedRevision: value.revision, side: "after", frame: nextFrame });
