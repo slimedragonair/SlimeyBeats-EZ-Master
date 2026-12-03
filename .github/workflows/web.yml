@@ -109,7 +109,7 @@ jobs:
           echo "$EXPECTED_BUNDLE_SHA256  ci-build/browser-build.tar.gz" | sha256sum --check
           tar -xzf ci-build/browser-build.tar.gz
           python3 web/tools/ci_artifact.py verify --root . --kind web --sha "$GITHUB_SHA" --run-id "$GITHUB_RUN_ID" --attempt "$BUILD_ATTEMPT" --manifest ci-artifact.json
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - uses: actions/cache@v5
