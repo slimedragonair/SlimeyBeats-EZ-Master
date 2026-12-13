@@ -29,6 +29,7 @@
         <link rel="stylesheet" href="recovery.css" />
         <link rel="stylesheet" href="preview.css" />
         <link rel="stylesheet" href="hybrid/studio.css" />
+        <link rel="stylesheet" href="mobile-navigation.css" />
     </head>
     <body class="basic-controls">
         <div class="app-shell">
@@ -146,12 +147,14 @@
                     </div>
                     <section id="mastering-queue" aria-label="Queued tracks" hidden>
                         <span class="eyebrow" id="mastering-queue-count" aria-live="polite"></span>
+                        <button id="mobile-tracks" class="quiet" aria-expanded="false"
+                            aria-controls="mastering-queue-next mastering-queue-actions mastering-queue-note">Show queue</button>
                         <p class="muted" id="mastering-queue-next"></p>
-                        <div class="mastering-queue-actions">
+                        <div id="mastering-queue-actions" class="mastering-queue-actions">
                             <button id="mastering-open-next" class="primary">Open next track</button>
                             <button id="mastering-skip-next" class="quiet">Skip next track</button>
                         </div>
-                        <small class="muted">Export before moving on. Queued files stay in this tab.</small>
+                        <small class="muted" id="mastering-queue-note">Export before moving on. Queued files stay in this tab.</small>
                     </section>
                     <div class="library-art">
                         <img
@@ -255,6 +258,15 @@
                                 <div class="metrics" id="output-metrics"></div>
                             </div>
                             <div class="insight" id="insight"></div>
+                            <button id="resonance-seek" class="quiet" hidden></button>
+                            <details id="stereo-check" hidden>
+                                <summary id="stereo-summary">Stereo check</summary>
+                                <p id="stereo-evidence" class="small"></p>
+                                <label class="check"><input type="checkbox" id="listen-mono" /> Listen in mono · playback only</label>
+                                <p class="small">Compare A and B. Wide effects can cancel by design. Only invert if the recording has reversed polarity.</p>
+                                <label class="check"><input type="checkbox" id="invert-right" /> Invert right on next master · this track</label>
+                                <p class="small">Master to preview. Uncheck and re-master to undo.</p>
+                            </details>
                         </div>
                         <ol id="steps" class="steps">
                             <li>
@@ -532,6 +544,10 @@
                             ?
                         </button></label
                     >
+                    <label class="check" data-advanced>
+                        <input id="adaptive-resonance" type="checkbox" /> Adaptive resonance · preview
+                    </label>
+                    <p class="small" data-advanced>Focus cuts on brief peaks when they occur. Local processing only. Turn off and re-master for classic cuts.</p>
                     <div class="eyebrow divider">Reference track</div>
                     <button id="reference" class="wide">
                         Choose reference…</button
@@ -676,6 +692,7 @@
         <script type="module" src="support.js"></script>
         <script type="module" src="preview-info.js"></script>
         <script type="module" src="hybrid/studio.js"></script>
+        <script type="module" src="mobile-navigation.js"></script>
         <script type="module" src="bootstrap.js"></script>
     </body>
 </html>

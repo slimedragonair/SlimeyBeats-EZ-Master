@@ -41,6 +41,7 @@ pub enum Event {
     SuggestionUnavailable(String),
     Progress(usize, f32, String),
     Ready(usize, Arc<TrackResult>),
+    Reviewed(usize, super::export_queue::Outcome),
     Failed(usize, String),
     Finished,
     EqRendered(usize, u64, Arc<TrackResult>),
@@ -270,21 +271,21 @@ pub fn batch(
     });
 }
 
-pub(super) fn save_report(report: &Report) -> Result<()> {
+pub(super) fn save_report(report: &Report) -> Result<PathBuf> {
     if let Some(first) = report.exports.first().and_then(|e| e["path"].as_str()) {
         let path = Path::new(first);
         let dir = path.parent().unwrap();
         let mut temp = tempfile::NamedTempFile::new_in(dir)?;
         serde_json::to_writer_pretty(&mut temp, report)?;
         temp.as_file().sync_all()?;
-        export::persist_unique(
+        return export::persist_unique(
             temp,
             dir,
             &format!("{}.report", path.file_stem().unwrap().to_string_lossy()),
             "json",
-        )?;
+        );
     }
-    Ok(())
+    anyhow::bail!("Cannot save a report without an exported file")
 }
 
 #[cfg(test)]

@@ -2,14 +2,28 @@
 
 On desktop, add one or several independent mixes under **Mastering tracks**.
 **Selected track** runs Analyze and Master for the highlighted mix. Switch
-to **Whole queue** to run those actions in order on every queued mix. Export
-still saves the selected preview when requested. Use Studio → Tracks when
+to **Whole queue** to run those actions in order on every queued mix.
+**Export selected master** still saves one preview. Use Studio → Tracks when
 several files should be edited and mixed into one song.
+
+With multiple desktop tracks, open **Review queue**. Select a song on the
+left, audition B, and check the versions you want. Each row shows its planned
+file names, formats, delivery rate, measured preview levels and listening flags.
+**Back to settings** returns to the controls. Changing processing, EQ, polarity
+or delivery options clears affected approvals. Select a pending EQ revision
+to finish measuring it; explicitly re-master a changed direction.
+
+**Export reviewed tracks** saves checked previews in order, with no re-master
+or album normalization. Existing names get numbered; the list shows actual
+saved names and any failures. **Cancel** stops at a safe point. Fix the write
+problem, then use **Retry missing deliveries** with the same choices. It checks
+saved paths and resumes missing formats or reports without redoing completed
+files. Reviews and retry records last for this desktop session only.
 
 Each new mix starts with flat manual EQ, zero EQ output gain and default
 loudness compensation. Returning to a desktop queue entry restores its own
-accepted bands and level controls. Mastering direction, reference and delivery
-choices stay shared. Local desktop recovery saves the EQ drafts along with the
+accepted bands, level controls and right-channel polarity. Other processing,
+reference and delivery choices stay shared. Local recovery saves drafts with the
 queue; generate suggestions again after recovery.
 
 On web, select or drop multiple files to queue them. The first file opens
@@ -21,7 +35,10 @@ or uploaded; the whole batch does not occupy decoded audio memory. The browser
 queue is sequential and has no one-click whole-queue mastering or batch export.
 
 The desktop queue captures the active draft on selection change and snapshots
-the appropriate EQ for each worker input (see `rust/src/gui/track_eq.rs`).
+the appropriate EQ and polarity for each worker input (see `rust/src/gui/track_eq.rs`).
+`rust/src/gui/export_queue/` checks each measured revision and its settings,
+then hands shared audio references to a single worker. Both desktop export
+actions use `eq_jobs::export_prepared` and the same decoded peak checks.
 `web/site/mastering-queue.js` keeps file handles separate from the active
 DSP session. Suggestions reuse original or pre-EQ master measurements when
 available, separate from the exported audio report. The shared curve in

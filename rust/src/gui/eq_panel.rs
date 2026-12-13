@@ -74,7 +74,7 @@ fn preset_menu(app: &mut MasterCraftApp, ui: &mut egui::Ui) {
         )
         .clicked()
     {
-        TrackEq::default().apply(&mut app.settings);
+        TrackEq::default().apply_eq(&mut app.settings);
         app.suggested_eq = None;
         app.suggestion_note = None;
         app.eq_dirty = true;

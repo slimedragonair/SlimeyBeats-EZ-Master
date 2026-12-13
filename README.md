@@ -24,6 +24,12 @@ Browser processing is local by default. If you turn on **Server processing**, im
 
 [Windows setup](#windows-setup-and-preferences) · [Example audio and credits](#try-the-example-track) · [User guide](docs/USER_GUIDE.md) · [Build from source (including Linux)](docs/BUILDING.md) · [Your music rights](OUTPUT_OWNERSHIP.md) · [Questions and ideas](https://github.com/slimedragonair/SlimeyBeats-EZ-Master/discussions)
 
+## Mastering updates in the development checkout
+
+**Stereo check** lets you listen in mono without affecting the file. Cleanup no longer flips a channel automatically. [Choose a repair for one recording](docs/USER_GUIDE.md#stereo-check-development-builds) and re-master to compare. [Preview levels & delivery](docs/MASTERING_OUTCOMES.md) explains the requested level, protection limits and decoded files.
+
+In Advanced, [Adaptive resonance](docs/ADAPTIVE_RESONANCE.md) can treat brief peaks only where detected. It is optional. Stereo repair and adaptive processing are available in desktop and local browser mastering. [Phone navigation](docs/MOBILE_NAVIGATION.md) opens the selected tool directly. On desktop, [Review queue](docs/MASTERING_QUEUE.md) lets you approve previews and export them together. These changes require a matching build.
+
 ## Studio and editing highlights
 
 **Live stem editing is included:** stem gain, mute, solo and balance update during playback. Editing selects B automatically; Before and the live mix are separate listening choices. Studio also prevents a hidden mastering player from sounding underneath it. **Update mix preview** prepares the current balance for saving or further effects; it is no longer needed just to hear fader changes. [Live monitoring and save workflow](docs/STEM_LIVE_MONITORING.md).

@@ -63,12 +63,16 @@ pub fn run(input: &Audio, c: &ChainContext<'_>) -> Result<(Audio, Vec<StageLog>,
     }
     if s.enabled("cleanup") {
         stage!("cleanup", {
-            repair::cleanup(
-                &mut y,
-                s.number("cleanup", "hpf_hz", 22.),
-                rep.metrics.correlation < -0.7,
-            );
-            json!({})
+            repair::cleanup(&mut y, s.number("cleanup", "hpf_hz", 22.), false);
+            json!({"polarity_policy": "explicit_v2"})
+        });
+    }
+    // Inverting one channel exchanges mid and side. Correlation is evidence for
+    // listening, never consent to change the entire recording.
+    if s.invert_right() && input.channels == 2 {
+        stage!("polarity", {
+            repair::invert_right(&mut y);
+            json!({"invert_right": true, "policy": "explicit_v2"})
         });
     }
     if s.enabled("denoise") && rep.spectrum.noise_candidate {
@@ -118,14 +122,21 @@ pub fn run(input: &Audio, c: &ChainContext<'_>) -> Result<(Audio, Vec<StageLog>,
             }
         );
     }
-    let notches = planning::resonance_eq(rep, s, i);
-    if !notches.is_empty() {
+    let mut filters = filters;
+    if planning::adaptive_resonance(s) {
         stage!("resonance", {
-            for band in &notches {
-                biquad::from_band(band, y.sample_rate).apply(&mut y);
-            }
-            json!({"filters":notches})
+            super::resonance::apply(&mut y, s, i, &mut filters, c.cancel)?
         });
+    } else {
+        let notches = planning::resonance_eq(rep, s, i);
+        if !notches.is_empty() {
+            stage!("resonance", {
+                for band in &notches {
+                    biquad::from_band(band, y.sample_rate).apply(&mut y);
+                }
+                json!({"filters":notches})
+            });
+        }
     }
     if s.enabled("low_end")
         && reference.is_none()
@@ -194,7 +205,13 @@ pub fn run(input: &Audio, c: &ChainContext<'_>) -> Result<(Audio, Vec<StageLog>,
     }
     if s.enabled("stereo") && input.channels == 2 {
         stage!("stereo", {
-            let corr = rep.metrics.correlation;
+            // Pre-v2 recovery can explicitly reproduce a previously inverted
+            // preview whose width decision used the original correlation.
+            let corr = if s.invert_right() && s.modules["polarity"]["replay_width_v1"] != true {
+                -rep.metrics.correlation
+            } else {
+                rep.metrics.correlation
+            };
             let upper = number(p, &["stereo", "corr_window", "1"], 0.9);
             let mut side_db = if corr < 0.7 {
                 -2. * i.min(1.)

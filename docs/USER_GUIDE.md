@@ -12,6 +12,23 @@ results; earlier installed builds retain their original features.
 5. **Listen and adjust.** Compare Original/Master at matched loudness. In Manual EQ, A is the pre-EQ automatic master and B is the live EQ result. Playback continues while you edit.
 6. **Export when ready.** Expand Export settings, choose formats/folder, then Export selected master. You can re-master before exporting. Existing output files receive unique names rather than being replaced.
 
+## Stereo check (development builds)
+
+After Analyze or Master on desktop or in Local browser mode, open **Stereo
+check** on the overview. A warning flags possible cancellation, including
+a time to listen. Intentional wide effects can cancel too. **Listen in mono**
+combines the channels for playback only. Compare A and B to check the center.
+
+If one channel really has reversed polarity, select **Invert right on next
+master** and Master again. This affects the entire selected recording, even
+with cleanup off. Compare in mono and stereo before exporting. Uncheck it
+and re-master to undo. The decision follows the recording; clearing EQ
+does not clear it. An earlier saved preview can still reflect an older
+automatic repair; re-master from the original to use the new behavior.
+
+See [master results](MASTERING_OUTCOMES.md), [adaptive resonance](ADAPTIVE_RESONANCE.md),
+[queue delivery](MASTERING_QUEUE.md) and [phone controls](MOBILE_NAVIGATION.md).
+
 ## Basic, Advanced and Help
 
 In beta.3, **Basic** is the starting view and **Advanced** reveals detailed controls. Switching modes or pages preserves processing settings; notices flag active custom values whose editors are hidden. Bottom-right **Help** (**F1** on desktop) provides the optional eight-step tour, plain-language terms, troubleshooting and desktop AI setup. Completion, decline and dismissal are remembered immediately when storage succeeds; replay stays in Help. See [Learning and Help](LEARNING_AND_HELP.md) for the tour and browser storage fallback.

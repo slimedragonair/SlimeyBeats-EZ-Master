@@ -2,6 +2,7 @@ pub mod high_frequency;
 mod measured_input;
 pub mod playback_spectrum;
 mod spectrum;
+mod stereo_check;
 pub mod transients;
 use crate::{
     audio::Audio,
@@ -124,11 +125,8 @@ pub fn analyze(audio: &Audio, profile: &Value) -> Result<Analysis> {
             spec.quiet_hf_flatness
         ),
     );
-    issue(
-        "stereo",
-        if metrics.correlation < 0. { 60. } else { 0. },
-        format!("Stereo correlation {:+.2}", metrics.correlation),
-    );
+    let (severity, detail) = stereo_check::advice(audio, &metrics);
+    issue("stereo", severity, detail);
     let suggested = profiles::builtin()
         .iter()
         .map(|(name, p)| {

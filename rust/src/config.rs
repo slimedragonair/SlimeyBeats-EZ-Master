@@ -172,11 +172,35 @@ impl Settings {
                 "Invalid EQ band"
             );
         }
+        ensure!(
+            self.modules.is_object(),
+            "Processing modules must be an object"
+        );
+        for (module, flag) in [("polarity", "invert_right"), ("resonance", "adaptive")] {
+            if let Some(value) = self.modules.get(module) {
+                ensure!(
+                    value.is_object() && value.get(flag).is_none_or(Value::is_boolean),
+                    "Invalid {module} settings: {flag} must be a boolean"
+                );
+            }
+        }
         for name in &self.disabled {
             ensure!(MODULES.contains(&name.as_str()), "Unknown module: {name}");
         }
         Ok(())
     }
+    pub fn invert_right(&self) -> bool {
+        self.modules["polarity"]["invert_right"].as_bool() == Some(true)
+    }
+
+    pub fn set_invert_right(&mut self, invert: bool) {
+        if invert {
+            self.modules["polarity"]["invert_right"] = true.into();
+        } else if let Some(modules) = self.modules.as_object_mut() {
+            modules.remove("polarity");
+        }
+    }
+
     pub fn enabled(&self, module: &str) -> bool {
         !self.disabled.contains(module) && self.modules[module]["enabled"].as_bool().unwrap_or(true)
     }

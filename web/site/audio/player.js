@@ -29,7 +29,15 @@ export class Player {
             this.fader = this.ctx.createGain();
             this.fader.gain.value = this.volume;
             this.mix.connect(this.analyser);
-            this.analyser.connect(this.fader);
+            this.stereoPath = this.ctx.createGain();
+            this.monoPath = this.ctx.createGain();
+            this.monoPath.channelCountMode = "explicit";
+            this.monoPath.channelCount = 1;
+            this.monoPath.gain.value = 0;
+            for (const output of [this.stereoPath, this.monoPath]) {
+                this.analyser.connect(output);
+                output.connect(this.fader);
+            }
             this.fader.connect(this.ctx.destination);
             this.ctx.addEventListener("statechange", () => {
                 if (
@@ -51,7 +59,15 @@ export class Player {
         validateDecoded(buffer, this.importLimits);
         return buffer;
     }
+    setMonitorMono(mono) {
+        this.monitorMono = mono;
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        this.stereoPath.gain.setTargetAtTime(mono ? 0 : 1, now, 0.01);
+        this.monoPath.gain.setTargetAtTime(mono ? 1 : 0, now, 0.01);
+    }
     setOriginal(buffer) {
+        this.setMonitorMono(false);
         this.stop();
         this.original = buffer;
         this.master = null;

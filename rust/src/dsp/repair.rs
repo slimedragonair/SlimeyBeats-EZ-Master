@@ -22,7 +22,13 @@ pub fn cleanup(audio: &mut Audio, hpf: f64, flip: bool) {
     if hpf > 0. {
         biquad::highpass(audio, hpf);
     }
-    if flip && audio.channels == 2 {
+    if flip {
+        invert_right(audio);
+    }
+}
+
+pub(crate) fn invert_right(audio: &mut Audio) {
+    if audio.channels == 2 {
         for frame in audio.samples.as_chunks_mut::<2>().0 {
             frame[1] = -frame[1];
         }

@@ -138,12 +138,15 @@ impl MasterCraftApp {
         };
         let mut errors = vec![];
         // A temporarily incomplete editor value must not replace the last valid settings.
+        // A repair for the selected recording is never a preference for future imports.
+        let mut preferences = self.settings.clone();
+        preferences.set_invert_right(false);
         match self.settings.validate() {
             Ok(()) => {
                 if let Err(error) =
                     persistence
                         .settings
-                        .update(&self.settings, now, immediate, explicit)
+                        .update(&preferences, now, immediate, explicit)
                 {
                     errors.push(format!("Save settings: {error:#}"));
                 }

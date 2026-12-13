@@ -6,6 +6,19 @@ use crate::{
 };
 use serde_json::Value;
 
+pub(super) fn adaptive_resonance(s: &Settings) -> bool {
+    s.enabled("resonance") && s.modules["resonance"]["adaptive"].as_bool() == Some(true)
+}
+
+pub(super) fn cut_budget(s: &Settings, intensity: f64) -> f64 {
+    s.number(
+        "dynamic_eq",
+        "total_cut_max_db",
+        super::tonal_correction::DEFAULT_TOTAL_CUT_DB,
+    ) * intensity
+}
+
+// Retain the original averaged-spectrum detector and fixed bells for existing sessions.
 pub fn resonance_eq(rep: &Analysis, s: &Settings, intensity: f64) -> Vec<EqBand> {
     if !s.enabled("resonance") {
         return Vec::new();
@@ -47,16 +60,17 @@ pub fn dynamic_bands(
 ) -> Vec<DynamicBand> {
     let mut out = Vec::new();
     let mut push = |lo, hi, max_cut: f64, ratio, attack, release, over, relative| {
-        let available = super::tonal_correction::remaining_cut(
+        let remaining_cut = if adaptive_resonance(s) {
+            super::resonance::remaining_cut
+        } else {
+            super::tonal_correction::remaining_cut
+        };
+        let available = remaining_cut(
             static_filters,
             rep.sample_rate,
             lo,
             hi,
-            s.number(
-                "dynamic_eq",
-                "total_cut_max_db",
-                super::tonal_correction::DEFAULT_TOTAL_CUT_DB,
-            ) * intensity,
+            cut_budget(s, intensity),
         );
         let cut = if relative {
             max_cut * intensity

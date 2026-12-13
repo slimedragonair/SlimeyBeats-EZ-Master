@@ -8,7 +8,7 @@ export function masterRecoverySize(player, reference, baselineReference) {
 export function captureMasterRecovery(state) {
     if (!state.player.original) return null;
     if (state.player.original.remote) throw new Error("Server projects need a session ZIP backup. Local recovery does not download full server audio or save server access tokens.");
-    return { source: audioRecord(state.player.original), preview: audioRecord(state.player.master),
+    return { polarityVersion: 2, source: audioRecord(state.player.original), preview: audioRecord(state.player.master),
         settings: structuredClone(state.settings), baseline: structuredClone(state.baseline),
         signature: state.signature, currentSignature: state.currentSignature,
         reference: state.reference || null, baselineReference: state.baselineReference || null,
@@ -33,6 +33,7 @@ export async function prepareMasterRecovery(value, player, current, progress) {
         checkSettings(settings, initial.settings);
         await client.call("response", { settings: JSON.stringify(settings), rate: source.sampleRate });
         let preview = null, result = null;
+        const baseline = structuredClone(value.baseline);
         if (value.preview) {
             checkSettings(value.baseline, initial.settings);
             if (value.baselineReference) await loadReference(value.baselineReference);
@@ -41,7 +42,19 @@ export async function prepareMasterRecovery(value, player, current, progress) {
                 const samples = interleave(preview);
                 result = await client.call("adopt-master", { samples, settings: JSON.stringify(value.baseline || settings),
                     metadata: JSON.stringify(value.serverMetadata) }, [samples.buffer]);
-            } else result = await client.call("master", { settings: JSON.stringify(value.baseline || settings) });
+            } else {
+                const render = () => client.call("master", { settings: JSON.stringify(baseline) });
+                result = await render();
+                // Only reproduce the historical decision for an existing local
+                // preview. Never promote it to a new mastering preference.
+                if (value.polarityVersion === undefined && !baseline.modules.polarity &&
+                    !baseline.disabled.includes("cleanup") && baseline.modules.cleanup?.enabled !== false &&
+                    result.report.input.metrics.correlation < -0.7 &&
+                    result.report.log.some(stage => stage.module === "cleanup")) {
+                    baseline.modules.polarity = { invert_right: true, replay_width_v1: true };
+                    result = await render();
+                }
+            }
             if (preview.sampleRate !== source.sampleRate || preview.numberOfChannels !== source.numberOfChannels ||
                 preview.length !== source.length || result.samples.length !== source.length * source.numberOfChannels)
                 throw new Error("Invalid recovery preview dimensions.");
@@ -55,7 +68,7 @@ export async function prepareMasterRecovery(value, player, current, progress) {
         const identity = preview ? await recoverMasterIdentity(value) : { signature: null, referenceStale: false };
         const reference = value.reference ? await loadReference(value.reference) : null;
         if (!current()) throw new Error("New work arrived while recovery was preparing. Current work was kept.");
-        return { client, source, preview, reference, result, ...identity, settings: structuredClone(settings) };
+        return { client, source, preview, reference, result, baseline, ...identity, settings: structuredClone(settings) };
     } catch (error) { client.stop(); throw error; }
 }
 function checkSettings(value, expected) {

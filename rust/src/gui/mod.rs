@@ -12,6 +12,7 @@ mod eq_live_control;
 mod eq_panel;
 #[cfg(test)]
 mod eq_suggestion_tests;
+mod export_queue;
 mod file_drop;
 mod guide_content;
 mod help;
@@ -55,6 +56,7 @@ mod recovery_state;
 mod recovery_view;
 mod recovery_worker;
 mod settings_panel;
+mod stereo_check;
 pub mod studio;
 mod support_report_state;
 #[cfg(test)]

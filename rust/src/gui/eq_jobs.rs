@@ -1,9 +1,9 @@
 use super::worker::{Event, TrackResult, save_report};
-use crate::{config::Settings, export, preview, profiles};
+use crate::{audio::Audio, config::Settings, export, preview, profiles};
 use anyhow::{Context, Result, ensure};
 use eframe::egui;
 use std::{
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -61,6 +61,23 @@ pub fn render_revision(
         ctx.request_repaint();
     });
 }
+/// Both export actions use the same checked encoder. Only selected export may resolve live EQ.
+pub(super) fn export_prepared(
+    after: &Audio,
+    file: &Path,
+    settings: &Settings,
+    cancel: &Arc<AtomicBool>,
+    progress: &dyn Fn(f32, &str),
+    receipts: &mut Vec<serde_json::Value>,
+) -> Result<()> {
+    settings.validate()?;
+    let cancelled = || cancel.load(Ordering::Relaxed);
+    ensure!(!cancelled(), "Cancelled");
+    super::tool_setup::for_export(settings, after.sample_rate, cancel.clone(), progress)?;
+    ensure!(!cancelled(), "Cancelled");
+    export::export_into(after, file, settings, &cancelled, receipts)
+}
+
 pub fn export_selected(
     index: usize,
     file: PathBuf,
@@ -80,20 +97,20 @@ pub fn export_selected(
                 resolve(&result, &settings, &|| cancel.load(Ordering::Relaxed))?
             };
             let after = next.after.as_ref().context("Master the track first")?;
-            super::tool_setup::for_export(
+            let report = next.report.as_mut().context("Missing master report")?;
+            report.exports.clear();
+            export_prepared(
+                after,
+                &file,
                 &settings,
-                after.sample_rate,
-                cancel.clone(),
+                &cancel,
                 &|fraction, message| {
                     let _ = tx.send(Event::Progress(index, fraction, message.into()));
                     ctx.request_repaint();
                 },
+                &mut report.exports,
             )?;
-            if let Some(report) = &mut next.report {
-                report.exports =
-                    export::export(after, &file, &settings, &|| cancel.load(Ordering::Relaxed))?;
-                save_report(report)?;
-            }
+            save_report(report)?;
             Ok(next)
         })();
         let _ = tx.send(match work {

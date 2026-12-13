@@ -10,6 +10,7 @@ function customSettings(settings, defaults) {
     if (settings.intensity !== defaults.intensity) active.push(`intensity ${settings.intensity}`);
     if (settings.safety !== defaults.safety) active.push("punch protection off");
     if (settings.reference) active.push("reference track");
+    if (settings.modules?.resonance?.adaptive) active.push("adaptive resonance");
     if (settings.dither !== defaults.dither) active.push("dither off");
     const shaped = settings.manual_eq.filter((band, i) => band.on &&
         ["freq", "q", "type"].some((key) => band[key] !== defaults.manual_eq[i][key]));

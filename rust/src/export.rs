@@ -79,15 +79,17 @@ fn encode(audio: &Audio, path: &Path, format: &str, dither: bool, dir: &Path) ->
     Ok(())
 }
 
-fn output_parts(format: &str) -> (&str, &str) {
-    match format {
-        "wav16" => ("16bit", "wav"),
-        "wav32f" => ("32f", "wav"),
-        "flac16" => ("16bit", "flac"),
+pub(crate) fn output_name(input: &Path, suffix: &str, format: &str) -> (String, &'static str) {
+    let name = input.file_stem().unwrap_or_default().to_string_lossy();
+    let (tag, extension) = match format {
+        "wav16" => ("_16bit", "wav"),
+        "wav32f" => ("_32f", "wav"),
+        "flac16" => ("_16bit", "flac"),
         "flac24" => ("", "flac"),
         "mp3" => ("", "mp3"),
         _ => ("", "wav"),
-    }
+    };
+    (format!("{name}{suffix}{tag}"), extension)
 }
 
 /// Persist without replacing an existing file, including simultaneous jobs with the same basename.
@@ -121,23 +123,25 @@ pub fn export(
     s: &Settings,
     cancel: &dyn Fn() -> bool,
 ) -> Result<Vec<Value>> {
+    let mut results = Vec::new();
+    export_into(audio, input_path, s, cancel, &mut results)?;
+    Ok(results)
+}
+
+/// Keep receipts for already persisted formats even if a later encode fails.
+pub(crate) fn export_into(
+    audio: &Audio,
+    input_path: &Path,
+    s: &Settings,
+    cancel: &dyn Fn() -> bool,
+    results: &mut Vec<Value>,
+) -> Result<()> {
     std::fs::create_dir_all(&s.out_dir)
         .with_context(|| format!("Create {}", s.out_dir.display()))?;
     let working = prepare_delivery(audio, s)?;
-    let name = input_path.file_stem().unwrap_or_default().to_string_lossy();
-    let mut results = Vec::new();
     for format in &s.formats {
         ensure!(!cancel(), "Cancelled");
-        let (tag, ext) = output_parts(format);
-        let base = format!(
-            "{name}{}{}",
-            s.suffix,
-            if tag.is_empty() {
-                String::new()
-            } else {
-                format!("_{tag}")
-            }
-        );
+        let (base, ext) = output_name(input_path, &s.suffix, format);
         let temp = temporary(&s.out_dir, &format!(".{ext}"))?;
         // An encoding retry owns its attenuation. Other formats still start
         // from the same prepared PCM and borrow it on the first pass.
@@ -166,7 +170,7 @@ pub fn export(
         results.push(json!({"path":path,"format":format,"sample_rate":source.sample_rate,"encode_passes":passes,
             "decoded_metrics":metrics,"dither":s.dither&&format!="wav32f"&&format!="mp3"}));
     }
-    Ok(results)
+    Ok(())
 }
 
 fn prepare_delivery<'a>(audio: &'a Audio, settings: &Settings) -> Result<Cow<'a, Audio>> {

@@ -13,6 +13,7 @@ fn selected_processing_and_queue_take_the_correct_drafts() {
     app.settings.eq_output_db = -1.;
     app.settings.eq_hold_loudness = false;
     app.settings.intensity = 0.7;
+    app.settings.set_invert_right(true);
     app.suggested_eq = Some(app.settings.manual_eq.clone());
     app.loaded = Some(0);
     app.select_track(Some(1));
@@ -38,12 +39,16 @@ fn selected_processing_and_queue_take_the_correct_drafts() {
     queue[1].eq.apply(&mut second);
     assert_eq!((first.manual_eq[0].gain, first.eq_output_db), (-4., -1.));
     assert!(!first.eq_hold_loudness);
+    assert!(first.invert_right());
+    assert!(!second.invert_right());
     assert_eq!(
         (second.manual_eq[0].gain, second.manual_eq[1].gain),
         (0., 2.)
     );
     app.select_track(Some(0));
     assert_eq!(app.settings.manual_eq, first.manual_eq);
+    super::TrackEq::default().apply_eq(&mut app.settings);
+    assert!(app.settings.invert_right());
 
     app.busy = true;
     app.select_track(Some(1));
@@ -58,6 +63,7 @@ fn recovery_fingerprints_and_restores_nonselected_drafts() {
     let baseline = recovery_key::key(&app).unwrap();
     app.select_track(Some(1));
     app.settings.manual_eq[5].gain = -2.75;
+    app.settings.set_invert_right(true);
     app.select_track(Some(0));
     assert_ne!(baseline, recovery_key::key(&app).unwrap());
     let saved = capture(&app).unwrap();
@@ -66,6 +72,8 @@ fn recovery_fingerprints_and_restores_nonselected_drafts() {
         .unwrap()
         .adopt(&mut restored);
     assert_eq!(restored.selected, Some(0));
+    assert!(!restored.settings.invert_right());
     restored.select_track(Some(1));
     assert_eq!(restored.settings.manual_eq[5].gain, -2.75);
+    assert!(restored.settings.invert_right());
 }

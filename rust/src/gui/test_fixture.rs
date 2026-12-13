@@ -28,6 +28,7 @@ pub(super) fn app(ctx: &egui::Context) -> MasterCraftApp {
         tracks: vec![],
         selected: None,
         track_scope: Default::default(),
+        export_queue: Default::default(),
         busy: false,
         status: String::new(),
         progress: 0.,

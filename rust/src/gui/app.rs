@@ -33,6 +33,7 @@ pub(super) enum JobKind {
     Analyze,
     Master,
     Export,
+    ReviewedExport,
     Suggest,
 }
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -54,6 +55,7 @@ pub struct MasterCraftApp {
     pub tracks: Vec<Track>,
     pub selected: Option<usize>,
     pub(super) track_scope: TrackScope,
+    pub(super) export_queue: super::export_queue::ExportQueue,
     pub busy: bool,
     pub status: String,
     pub progress: f32,
@@ -188,6 +190,7 @@ impl MasterCraftApp {
             tracks: vec![],
             selected: None,
             track_scope: TrackScope::Selected,
+            export_queue: Default::default(),
             busy: false,
             status: "Ready for a new session".into(),
             progress: 0.,

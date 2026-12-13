@@ -83,6 +83,7 @@ pub(super) fn fixture(
         frame_a: [0.; 2],
         frame_b: [0.; 2],
         loop_range: None,
+        mono_mix: 0.,
         control_frames: 0,
     };
     source.prime(0);

@@ -10,6 +10,7 @@ impl MasterCraftApp {
         let mut resume = None;
         while let Ok(event) = self.rx.try_recv() {
             match event {
+                Event::Reviewed(index, outcome) => self.record_delivery(index, outcome),
                 Event::EqRendered(index, revision, result) => {
                     if self.eq_live.pending == Some(revision) {
                         self.eq_live.pending = None;
@@ -201,6 +202,13 @@ impl MasterCraftApp {
                     let job = self.active_job.take();
                     self.busy = false;
                     self.progress = 1.;
+                    if job == Some(JobKind::ReviewedExport) {
+                        self.status = self.export_queue.summary(self.tracks.len());
+                        if self.cancel.load(Ordering::Relaxed) {
+                            self.status.insert_str(0, "Cancelled · ");
+                        }
+                        continue;
+                    }
                     self.status=if self.cancel.load(Ordering::Relaxed){"Cancelled; completed exports are preserved"}
                     else if self.error.is_some(){"Finished with errors — details above"}
                     else{match job {

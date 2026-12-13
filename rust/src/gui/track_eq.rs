@@ -1,4 +1,4 @@
-//! Manual EQ belongs to a queue item; mastering direction and delivery choices are shared.
+//! Manual EQ and polarity belong to a queue item; other mastering choices are shared.
 use super::{app::MasterCraftApp, plots::Waveform};
 use crate::config::{EqBand, Settings, default_eq};
 use serde::{Deserialize, Serialize};
@@ -9,6 +9,8 @@ pub(super) struct TrackEq {
     bands: Vec<EqBand>,
     output_db: f64,
     hold: bool,
+    #[serde(default)]
+    invert_right: bool,
 }
 
 impl Default for TrackEq {
@@ -17,6 +19,7 @@ impl Default for TrackEq {
             bands: default_eq(),
             output_db: 0.,
             hold: Settings::default().eq_hold_loudness,
+            invert_right: false,
         }
     }
 }
@@ -27,10 +30,16 @@ impl TrackEq {
             bands: settings.manual_eq.clone(),
             output_db: settings.eq_output_db,
             hold: settings.eq_hold_loudness,
+            invert_right: settings.invert_right(),
         }
     }
 
     pub(super) fn apply(&self, settings: &mut Settings) {
+        settings.set_invert_right(self.invert_right);
+        self.apply_eq(settings);
+    }
+
+    pub(super) fn apply_eq(&self, settings: &mut Settings) {
         settings.manual_eq.clone_from(&self.bands);
         settings.eq_output_db = self.output_db;
         settings.eq_hold_loudness = self.hold;
@@ -47,6 +56,8 @@ impl TrackEq {
             bands: serde_json::from_value(configuration.get("manual_eq")?.clone()).ok()?,
             output_db: configuration.get("eq_output_db")?.as_f64()?,
             hold: configuration.get("eq_hold_loudness")?.as_bool()?,
+            invert_right: configuration["modules"]["polarity"]["invert_right"].as_bool()
+                == Some(true),
         };
         eq.validate().ok().map(|()| eq)
     }

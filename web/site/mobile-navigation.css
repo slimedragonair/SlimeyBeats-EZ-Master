@@ -1,0 +1,59 @@
+#mobile-tracks { display: none; }
+
+@media (max-width: 680px) {
+    #page-navigation :is(summary, button) { scroll-margin-block: 0; }
+    #page-navigation ~ *, #page-navigation ~ * :is(button, input, select, summary, [tabindex]) {
+        scroll-margin-top: var(--mobile-pages-height);
+    }
+    #page-navigation {
+        position: sticky;
+        top: 0;
+        z-index: 4;
+        padding-block: 6px;
+        background: var(--panel);
+    }
+    body.compact-workspace #page-navigation[open] > summary { margin-bottom: 0; }
+    body.compact-workspace #page-navigation .tabs {
+        position: absolute;
+        inset-inline: 0;
+        top: 100%;
+        background: var(--panel);
+        padding: 6px;
+        max-height: 45dvh;
+        overflow-y: auto;
+    }
+    .workspace:has(:is(#eq, #report):not([hidden])) #mobile-tracks {
+        display: inline-block;
+        margin-inline-start: 8px;
+        font-size: .8125rem;
+    }
+    .workspace:has(:is(#eq, #report):not([hidden])) #mobile-tracks[aria-expanded="false"] ~ * {
+        display: none;
+    }
+    #eq .plot-wrap {
+        height: auto;
+        padding: 0;
+    }
+    #eq-plot { height: clamp(136px, 20dvh, 210px); }
+    #eq .plot-legend {
+        position: static;
+        flex-wrap: wrap;
+        padding: 4px;
+        line-height: 1.2;
+        gap: 0 12px;
+        justify-content: center;
+    }
+    #bands { margin: 8px 0; }
+    #bands .band { gap: 4px 8px; padding: 6px 10px; }
+    #bands .band-name { grid-column: 1 / -1; width: auto; margin-inline-end: 3rem; }
+    #bands .on-label { justify-self: end; }
+    #bands .gain-label { grid-column: 1 / -1; margin-inline-end: 3.5rem; }
+    #bands .gain-label input { min-height: 44px; display: block; }
+    #bands output { justify-self: end; }
+    #band-picker {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 4px;
+        margin-top: 0;
+    }
+    body.large-text #band-picker { grid-template-columns: repeat(auto-fit, minmax(min(100%, 4rem), 1fr)); }
+}

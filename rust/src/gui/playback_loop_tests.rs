@@ -67,6 +67,7 @@ fn fixture(channels: usize, frames: usize) -> (Player, ABSource) {
         frame_a: [0.; 2],
         frame_b: [0.; 2],
         loop_range: None,
+        mono_mix: 0.,
         control_frames: 0,
     };
     (player, source)

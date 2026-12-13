@@ -29,7 +29,7 @@ export function metrics(target, analysis) {
     const values = [
         ["Loudness", m.integrated_lufs, "LUFS · integrated"],
         ["True peak", m.true_peak_dbtp, "dBTP · reconstructed"],
-        ["Dynamics", m.crest_db, "dB · crest factor"],
+        ["Loudness range", m.lra_lu, `LU · Crest factor ${Number.isFinite(m.crest_db) ? m.crest_db.toFixed(1) + " dB" : "unavailable"}`],
     ];
     $(target).replaceChildren(
         ...values.map(([label, value, unit]) => {
@@ -54,16 +54,22 @@ export function reportView(report) {
     if (!report) return;
     const intro = document.createElement("p");
     intro.className = "muted";
-    intro.textContent = `${report.profile} · Target ${report.target_lufs.toFixed(1)} LUFS · ${report.processing_seconds.toFixed(2)} seconds processing`;
+    intro.textContent = [report.profile, Number.isFinite(report.processing_seconds)
+        ? `${report.processing_seconds.toFixed(2)} seconds processing` : null].filter(Boolean).join(" · ");
     content.append(intro);
     const ul = document.createElement("ul");
     ul.className = "report-notes";
-    for (const note of report.notes) {
+    for (const note of report.notes ?? []) {
         const li = document.createElement("li");
         li.textContent = note;
         ul.append(li);
     }
-    content.append(ul);
+    if (ul.childElementCount) content.append(ul);
+    if (!report.log?.length) return;
+    const advanced = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = "Advanced · processing chain";
+    advanced.append(summary);
     for (const stage of report.log) {
         const row = document.createElement("div");
         row.className = "report-stage";
@@ -72,15 +78,9 @@ export function reportView(report) {
         h.textContent = stage.module.replaceAll("_", " ");
         p.textContent = `${stage.seconds.toFixed(3)} s · ${JSON.stringify(stage.detail)}`;
         row.append(h, p);
-        content.append(row);
+        advanced.append(row);
     }
-    if (report.exports?.length) {
-        const p = document.createElement("p");
-        p.className = "teal";
-        const e = report.exports[0];
-        p.textContent = `Last downloaded export: ${e.format} · ${e.sample_rate} Hz · verified ${e.decoded_metrics.true_peak_dbtp.toFixed(2)} dBTP`;
-        content.prepend(p);
-    }
+    content.append(advanced);
 }
 const names = ["Sub", "Bass", "Warmth", "Body", "Presence", "Clarity", "Air"];
 const helps = ["bass", "bass", "lowmid", "mid", "presence", "air", "air"];

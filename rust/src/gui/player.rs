@@ -30,6 +30,7 @@ pub struct Controls {
     pub playing: AtomicBool,
     pub after: AtomicBool,
     pub matched: AtomicBool,
+    pub monitor_mono: AtomicBool,
     pub volume: AtomicU32,
     pub position: AtomicU64,
     pub seek: AtomicU64,
@@ -45,6 +46,7 @@ impl Default for Controls {
             playing: AtomicBool::new(false),
             after: AtomicBool::new(true),
             matched: AtomicBool::new(true),
+            monitor_mono: AtomicBool::new(false),
             volume: AtomicU32::new(0.5_f32.to_bits()),
             position: AtomicU64::new(0),
             seek: AtomicU64::new(u64::MAX),
@@ -92,6 +94,7 @@ impl Player {
         self.mix_sender.clone()
     }
     pub fn unload(&mut self) {
+        self.controls.monitor_mono.store(false, Ordering::Relaxed);
         if let Some(mailbox) = self.arrangement_sender.take() {
             mailbox.close();
         }
@@ -218,6 +221,7 @@ impl Player {
                     frame_a: [0.; 2],
                     frame_b: [0.; 2],
                     loop_range: None,
+                    mono_mix: 0.,
                     control_frames: 0,
                 });
             }
@@ -291,6 +295,7 @@ impl Player {
             frame_a: [0.; 2],
             frame_b: [0.; 2],
             loop_range: None,
+            mono_mix: 0.,
             control_frames: 0,
         };
         source.prime(0);
@@ -444,6 +449,7 @@ mod tests {
             frame_a: [0.; 2],
             frame_b: [0.; 2],
             loop_range: None,
+            mono_mix: 0.,
             control_frames: 0,
         }
     }

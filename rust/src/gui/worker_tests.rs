@@ -10,6 +10,7 @@ fn completed(receiver: &std::sync::mpsc::Receiver<Event>) -> Arc<TrackResult> {
             .expect("Worker must finish")
         {
             Event::Ready(_, result) => ready = Some(result),
+            Event::Reviewed(..) => panic!("Unexpected reviewed export"),
             Event::Failed(_, error) => panic!("Worker failed: {error}"),
             Event::Finished => return ready.expect("Worker must return a result"),
             Event::Progress(..) => {}

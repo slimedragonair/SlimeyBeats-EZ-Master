@@ -1,5 +1,6 @@
 mod chain;
 mod planning;
+mod resonance;
 mod tonal_correction;
 use crate::clock::Instant;
 use crate::{
@@ -76,21 +77,25 @@ fn master_input(
     let requested = settings
         .target_lufs
         .unwrap_or_else(|| profiles::number(profile, &["lufs", &settings.mode], -14.));
-    let mut target = if settings.match_loudness {
-        reference
-            .map(|r| r.metrics.integrated_lufs)
-            .unwrap_or(requested)
-    } else {
-        requested
-    };
-    target = target.min(input_analysis.metrics.integrated_lufs + settings.max_makeup_db);
+    let reference_lufs = reference
+        .filter(|_| settings.match_loudness)
+        .map(|r| r.metrics.integrated_lufs);
+    let intended = reference_lufs.unwrap_or(requested);
+    let target = intended.min(input_analysis.metrics.integrated_lufs + settings.max_makeup_db);
+    let decision = target_decision::detail(requested, reference_lufs, intended > target, settings);
     let mut notes=vec!["Native Rust processing uses revised detectors and DSP; it is not a bit-identical Python port. Genre targets are heuristics, not a listening verdict.".into()];
     if (target - requested).abs() > 0.1 {
         notes.push(format!("Requested {requested:.1} LUFS; effective target {target:.1} LUFS after reference/gain limits."));
     }
     if input.frames() < 1024 || input_analysis.metrics.integrated_lufs <= -69.5 {
         let mut audio = input.clone();
+        let guard_start = Instant::now();
         limiter::guard(&mut audio, settings.ceiling_dbtp)?;
+        let guard = crate::report::StageLog {
+            module: "peak_guard".into(),
+            seconds: guard_start.elapsed().as_secs_f64(),
+            detail: serde_json::json!({"target_decision": decision, "makeup_skipped": true}),
+        };
         notes.push("Silent or very short input: correction and makeup gain skipped; peak ceiling still enforced.".into());
         let out = analysis::analyze(&audio, profile)?;
         return Ok(Mastered {
@@ -105,7 +110,7 @@ fn master_input(
                 target_lufs: target,
                 ceiling_dbtp: settings.ceiling_dbtp,
                 limiter: Default::default(),
-                log: vec![],
+                log: vec![guard],
                 processing_seconds: start.elapsed().as_secs_f64(),
                 punch_loss_db: 0.,
                 safety_attempts: 0,
@@ -200,6 +205,13 @@ fn master_input(
         }
     }
     let (audio, mut report, penalty) = best.unwrap();
+    if let Some(stage) = report
+        .log
+        .iter_mut()
+        .find(|stage| stage.module == "limiter")
+    {
+        stage.detail["target_decision"] = decision;
+    }
     if actual_tries > 1 {
         notes.push(format!("Safety evaluated {actual_tries} intensity levels and retained the lowest measured penalty."));
     }
@@ -218,3 +230,5 @@ fn master_input(
     progress(1., "Master complete");
     Ok(Mastered { audio, report })
 }
+
+mod target_decision;

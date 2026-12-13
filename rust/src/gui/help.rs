@@ -39,7 +39,7 @@ pub fn module(name: &str) -> &'static str {
             "Estimates the shape of short flat-topped peaks. It cannot recover information that is permanently lost or repair every kind of distortion."
         }
         "cleanup" => {
-            "Removes DC offset and deep rumble. A strong stereo polarity problem may also be corrected. Very low musical bass may change near the high-pass cutoff."
+            "Removes DC offset and deep rumble. Very low musical bass may change near the high-pass cutoff. Stereo polarity stays intact unless you explicitly choose to invert the right channel."
         }
         "denoise" => {
             "Gently reduces high-frequency noise only when quiet, stationary hiss is detected. Leave off if it softens wanted texture; it is not a universal vocal or background-noise remover."

@@ -39,6 +39,7 @@ pub(super) struct ABSource {
     pub frame_b: Frame,
     pub loop_range: Option<FrameRange>,
     pub control_frames: usize,
+    pub mono_mix: f64,
 }
 fn frame(audio: &Audio, index: usize) -> Frame {
     if index >= audio.frames() {
@@ -169,6 +170,23 @@ impl ABSource {
             self.frame_b = [0.; 2];
         }
         self.tap.push(self.frame_b);
+        // Fold the listening path after the analyzer, ramped over 10 ms.
+        if self.channels == 2 {
+            let mono = self.controls.monitor_mono.load(Ordering::Relaxed);
+            if mono || self.mono_mix > 0. {
+                let step = 100. / self.before.sample_rate as f64;
+                self.mono_mix = if mono {
+                    (self.mono_mix + step).min(1.)
+                } else {
+                    (self.mono_mix - step).max(0.)
+                };
+                for samples in [&mut self.frame_a, &mut self.frame_b] {
+                    let side = (samples[0] - samples[1]) * 0.5 * self.mono_mix;
+                    samples[0] -= side;
+                    samples[1] += side;
+                }
+            }
+        }
         self.cached_frame = Some(index);
     }
 }
@@ -338,10 +356,26 @@ mod tests {
             frame_a: [0.; 2],
             frame_b: [0.; 2],
             loop_range: None,
+            mono_mix: 0.,
             control_frames: 0,
         };
         source.prime(0);
         (source, tx)
+    }
+    #[test]
+    fn mono_audition_cancels_opposite_channels_without_changing_the_source() {
+        let (mut source, _updates) = source(&Settings::default());
+        let samples: Vec<_> = (0..48000).flat_map(|_| [0.25, -0.25]).collect();
+        source.before = Arc::new(Audio::new(samples.clone(), 48000, 2).unwrap());
+        source.controls.after.store(false, Ordering::Relaxed);
+        source.blend = 0.;
+        source.controls.monitor_mono.store(true, Ordering::Relaxed);
+        assert_eq!(source.nth(2400), Some(0.));
+        assert_eq!(source.next(), Some(0.));
+        source.controls.monitor_mono.store(false, Ordering::Relaxed);
+        assert_eq!(source.nth(2400), Some(0.25));
+        assert_eq!(source.next(), Some(-0.25));
+        assert_eq!(source.before.samples, samples);
     }
     #[test]
     fn audible_live_source_matches_the_shared_export_processor() {

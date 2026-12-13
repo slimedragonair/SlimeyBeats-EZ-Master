@@ -149,6 +149,7 @@ pub(in crate::gui) fn show(app: &mut MasterCraftApp, ui: &mut egui::Ui) {
     if advanced {
         ui.checkbox(&mut app.settings.safety, "Check punch & tonal regressions")
             .on_hover_text(help::SAFETY);
+        super::super::stereo_check::resonance_control(app, ui);
     } else {
         ui.small(format!(
             "Peak ceiling: {:.1} dBTP",

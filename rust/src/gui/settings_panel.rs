@@ -20,7 +20,7 @@ pub fn show(app: &mut MasterCraftApp, ui: &mut egui::Ui, ctx: &egui::Context) {
             ui.horizontal_wrapped(|ui| {
                 ui.selectable_value(&mut app.track_scope, TrackScope::Selected, "Selected track");
                 ui.selectable_value(&mut app.track_scope, TrackScope::Queue, "Whole queue");
-            }).response.on_hover_text("Applies to Analyze and Master. Export always saves the selected preview.");
+            }).response.on_hover_text("Applies to Analyze and Master. Review queue lets you choose which previews to export.");
         }
         let whole_queue = count > 1 && app.track_scope == TrackScope::Queue;
         let has_master = app.current().is_some_and(|(_, r)| r.after.is_some());
@@ -99,6 +99,9 @@ pub fn show(app: &mut MasterCraftApp, ui: &mut egui::Ui, ctx: &egui::Context) {
             .on_hover_text(app.settings.out_dir.display().to_string());
         }
     });
+    if app.show_review_queue(ui, ctx) {
+        return;
+    }
     if direction_changed {
         ui.label(
             RichText::new("Direction changed · re-master before exporting")
@@ -175,6 +178,7 @@ pub fn show(app: &mut MasterCraftApp, ui: &mut egui::Ui, ctx: &egui::Context) {
         app.suggested_eq = None;
         app.suggestion_note = None;
     }
+    app.refresh_reviews();
 }
 
 fn advanced_choices(settings: &Settings) -> Vec<&'static str> {

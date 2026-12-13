@@ -21,6 +21,7 @@ import { wireJobFeedback } from "./job-feedback.js";
 import { wireWorkspaceNavigation } from "./workspace-navigation.js";
 import { wireMasteringQuickControls } from "./mastering-quick-controls.js";
 import { wireMasteringFeedback } from "./mastering-feedback.js";
+import { syncMasterOutcome } from "./master-outcome-panel.js";
 import { connectRecovery, changedRecovery } from "./recovery-bridge.js";
 import { masterRecoverySize, captureMasterRecovery, prepareMasterRecovery, restoreMasterFields } from "./master-recovery.js";
 import { rebindMasterSignature } from "./master-recovery-identity.js";
@@ -33,6 +34,7 @@ import { uploadWav } from "./hybrid/pcm-transfer.js";
 import { wireEqSuggestions } from "./eq-suggestions.js";
 import { createMasteringQueue } from "./mastering-queue.js";
 import { resetMasteringEq } from "./mastering-eq-state.js";
+import { wireMasteringChecks, setOption, usesLocalProcessing } from "./mastering-checks.js";
 
 let settings,
     defaults,
@@ -63,6 +65,7 @@ const player = createPlayerRouter(syncControls, (error) => {
     status(error.message, true);
 });
 const plots = new Plots(player);
+const syncChecks = wireMasteringChecks(player, () => settings, directionChanged);
 const setQuickControlsTrackLoaded = wireMasteringQuickControls();
 const syncMasteringFeedback = wireMasteringFeedback();
 const dspProgress = (value, text) => {
@@ -132,6 +135,9 @@ function masterSignature() {
     } = settings;
     return JSON.stringify({ ...auto, reference_revision: referenceRevision });
 }
+function updateOutcome(stale = masterKey !== masterSignature()) {
+    syncMasterOutcome({ report, preview: player.analysis, settings, stale, file: currentFile, baseline: masterBaseline });
+}
 function syncControls() {
     visibility?.refresh();
     eqSuggestions?.sync();
@@ -139,12 +145,15 @@ function syncControls() {
     const loaded = Boolean(player.original),
         mastered = Boolean(player.master),
         stale = mastered && masterKey !== masterSignature();
+    syncChecks({ locked: locked || !ready, remote: serverProcessing.enabled || player.isRemote,
+        analysis, report, onError: status });
     document.body.classList.toggle("master-loaded", loaded);
     setQuickControlsTrackLoaded(loaded);
     syncMasteringFeedback({
         analyzed: loaded && Boolean(analysis) && (!mastered || analyzedExplicitly),
         mastered, stale, refining: busy && jobKind === "master",
     });
+    updateOutcome(stale);
     for (const id of ["add", "demo", "reference", "clear"])
         $(id).disabled = locked || !ready;
     $("mastering-queue").hidden = !masteringQueue.length;
@@ -246,6 +255,7 @@ function eqChanged() {
     eqSuggestions?.sync();
     changedRecovery();
     player.updateSettings(settings, revision);
+    updateOutcome();
     clearTimeout(curveTimer);
     const version = revision;
     curveTimer = setTimeout(async () => {
@@ -286,6 +296,7 @@ function clearMaster() {
     masterServerMetadata = null;
     report = null;
     $("output-section").hidden = true;
+    $("insight").textContent = "";
     reportView(null);
     syncControls();
 }
@@ -339,6 +350,7 @@ async function loadFile(file) {
         player.useRemote(remote);
         clearMaster();
         player.setOriginal(buffer);
+        setOption(settings, "polarity", "invert_right", false);
         if (remote) {
             player.local.setOriginal(null);
             dsp.cancel();
@@ -441,6 +453,8 @@ async function master() {
     await job(async (ensureCurrent) => {
         player.pause();
         const remote = serverProcessing.enabled;
+        if (remote && usesLocalProcessing(settings))
+            throw new Error("Polarity repair and adaptive resonance require Local processing. Turn Server processing off or clear these choices before mastering.");
         status(remote ? "Mastering on the server…" : "Mastering locally in the Rust worker…");
         const source = trackRevision,
             key = masterSignature();
@@ -492,8 +506,7 @@ async function master() {
         $("output-section").hidden = false;
         $("session-state").textContent =
             "Master preview ready · Listen, tweak, then export";
-        $("insight").textContent =
-            "Your original is intact. Compare A / B at matched loudness, or open Manual EQ to refine the master in real time.";
+        $("insight").textContent = "";
         reportView(report);
         eqChanged();
         status(
@@ -807,6 +820,8 @@ $("clear").onclick = async () => {
     trackRevision++;
     player.stop();
     player.original = null;
+    player.local.setMonitorMono(false);
+    setOption(settings, "polarity", "invert_right", false);
     clearMaster();
     plots.setAudio(null);
     analysis = null;
@@ -878,7 +893,7 @@ connectRecovery({
                         report = staged.result.report; analysis = report.input;
                         player.setMaster(staged.preview, staged.result.raw_analysis, settings,
                             report.input.metrics.integrated_lufs, report.output.metrics.integrated_lufs);
-                        masterBaseline = structuredClone(value.baseline || settings);
+                        masterBaseline = staged.baseline;
                         masterReference = value.baselineReference;
                         masterServerMetadata = value.serverMetadata || null;
                         masterKey = rebindMasterSignature(staged.signature, referenceRevision, staged.referenceStale);
