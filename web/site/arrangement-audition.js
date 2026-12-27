@@ -1,12 +1,13 @@
 import { frameSeconds, songTimeToFrame } from "./arrangement-timeline-state.js";
 import { setText } from "./arrangement-timeline-fields.js";
 
-export const arrangementAuditionTemplate = `
- <div class="arr-actions arr-audition" aria-label="Arrangement listening controls">
+export const arrangementAuditionControls = `
+ <div class="arr-audition" role="group" aria-label="Arrangement listening controls">
   <button type="button" data-arr="loop-selection" aria-pressed="false">Loop selection</button>
   <button type="button" data-arr="match-compare" aria-pressed="false">Match A/B loudness</button>
- </div>
- <p data-arr="audition-status" class="small" role="status" hidden></p>
+ </div>`;
+
+export const arrangementAuditionRange = `
  <details data-arr="audition-range"><summary>Set listening range</summary>
   <div data-arr="audition-range-fields">
    <div class="arr-fields">
@@ -89,10 +90,13 @@ export function wireArrangementAudition(host, { model, getSource, locked, run, r
         $("audition-use-clip").disabled = busy || !model.clip();
         $("audition-set").disabled = $("audition-clear").disabled = busy;
         const messages = [];
-        if (source?.loop) messages.push(`Loop: ${label(source.loop)}${source.loop.end_frame > source.side_duration_frames ? " (outside this side)" : ""}`);
+        if (source?.loop) {
+            messages.push(`Loop: ${label(source.loop)}${source.loop.end_frame > source.side_duration_frames ? " (outside this side)" : ""}`);
+            if (validLoop && key !== signature(source.loop)) messages.push("Toggle Loop to use the new range.");
+        }
         if (source?.match) messages.push(`Matched over ${label(source.match.range)} · listening only`);
         if (source && !source.setLoop && !source.measureMatch) messages.push("Loop and level matching require Local mode.");
-        else if (source && !range && !source.loop) messages.push("Drag a range or enter its times below to loop it.");
+        else if (source && !range && !source.loop) messages.push("Use Range or Set listening range to choose what repeats.");
         else if (source && range && !source.loop && !validLoop) messages.push("Choose at least 0.1 seconds within the active side to loop.");
         setText($("audition-status"), messages.join(" · ")); $("audition-status").hidden = !messages.length;
     }

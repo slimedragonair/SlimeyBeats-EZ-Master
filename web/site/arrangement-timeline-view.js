@@ -9,7 +9,7 @@ function button(text, label) {
     return element;
 }
 
-export function createArrangementTimelineView(host, { getEnvelope, selectLane, selectClip, toggleLane }) {
+export function createArrangementTimelineView(host, { waveforms, waveformEnabled, selectLane, selectClip, toggleLane }) {
     const viewport = host.querySelector('[data-arr="lanes"]'), rows = host.querySelector('[data-arr="rows"]');
     const ruler = host.querySelector('[data-arr="ruler"]'), mounted = new Map();
     let model, assets = new Map(), busy = false, position = 0, disposed = false;
@@ -67,6 +67,8 @@ export function createArrangementTimelineView(host, { getEnvelope, selectLane, s
     }
     function render() {
         if (!model || disposed || !viewport.clientWidth) return;
+        const showWaveforms = waveformEnabled();
+        waveforms.beginFrame(model.revision);
         const height = laneHeight(), top = Math.max(0, viewport.scrollTop - ruler.clientHeight);
         const first = Math.max(0, Math.floor(top / height) - 2);
         const last = Math.min(model.lanes.length, Math.ceil((top + viewport.clientHeight) / height) + 2);
@@ -110,7 +112,8 @@ export function createArrangementTimelineView(host, { getEnvelope, selectLane, s
                 item.last.hidden = lastFrame !== clip.end_frame || item.element.clientWidth < 44;
                 item.first.disabled = item.last.disabled = busy;
                 const sourceFirst = clip.source_start_frame + firstFrame - clip.start_frame;
-                const envelope = getEnvelope(clip.source_id, sourceFirst, sourceFirst + lastFrame - firstFrame, Math.max(1, Math.ceil(item.element.clientWidth)));
+                const envelope = showWaveforms && waveforms.get(clip.source_id, sourceFirst,
+                    sourceFirst + lastFrame - firstFrame, Math.max(1, Math.ceil(item.element.clientWidth)));
                 paintArrangementEnvelope(item.canvas, envelope, clip.id === model.selectedClip);
             }
             for (const [id, clip] of entry.clips) if (!shown.has(id)) { clip.element.remove(); entry.clips.delete(id); }
@@ -119,7 +122,7 @@ export function createArrangementTimelineView(host, { getEnvelope, selectLane, s
             entry.range.style.left = `${Math.max(0, (model.start - model.left) / model.span * 100)}%`;
             entry.range.style.width = `${(Math.min(model.right, model.end) - Math.max(model.left, model.start)) / model.span * 100}%`;
         }
-        drawRuler(); paintCursor();
+        drawRuler(); paintCursor(); waveforms.finishFrame();
     }
     const resize = new ResizeObserver(render); resize.observe(viewport);
     viewport.addEventListener("scroll", render, { passive: true });

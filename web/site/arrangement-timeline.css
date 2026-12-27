@@ -85,7 +85,8 @@
 .arr-clip-time-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .arr-clip-time-actions button { padding-inline: 6px; }
 .arr-clip-footer > button[type="submit"] { flex: 1; }
-.arr-audition > button { flex: 1 1 115px; }
+.arr-audition { display: flex; gap: 8px; margin: 6px 0 8px; }
+.arr-audition > button { min-width: 0; }
 [data-arr="audition-range"] input { font-size: 16px; }
 .arrangement-timeline .arr-delete-clip { color: #fff0f4; background: #732544; border-color: #df93ae; }
 @media (max-width: 680px) {
@@ -99,6 +100,8 @@
  .arr-toolbar > .arr-tool-group + .arr-tool-group { border-inline-start: 0; padding-inline-start: 0; }
  .arr-toolbar .arr-view-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); flex: 1 1 100%; gap: 0; }
  .arr-toolbar .arr-view-tools button { padding-inline: 2px; }
+ .arr-audition { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+ .arr-audition > button { min-height: 44px; padding-inline: 4px; }
  .arr-lane-head { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 4px 2px; }
  .arr-lane-handle { display: none; }
  .arr-lane-buttons { gap: 2px; }

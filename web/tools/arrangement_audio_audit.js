@@ -27,6 +27,7 @@ window.Worker = class extends NativeWorker {
             const action = requests.get(data.id); requests.delete(data.id);
             if (data.error) audit.failures.push({ action, error: data.error });
             if (data.value?.arrangement) audit.latest = data.value;
+            if (action === "waveform" && data.value?.peaks?.length) audit.waveformsCompleted = (audit.waveformsCompleted || 0) + 1;
             if (action === "prepare" && data.value) audit.preparations.push(data.value);
             if (action === "measure-encoded" && data.value) audit.measuredOutputs.push(data.value);
             if (action === "suggest-eq" && data.value) audit.proposals.push(data.value);

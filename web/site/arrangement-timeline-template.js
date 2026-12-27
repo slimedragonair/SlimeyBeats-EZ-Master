@@ -1,6 +1,6 @@
 import { arrangementEditDialogs, arrangementEditStrip } from "./arrangement-editing-template.js";
 import { arrangementClipActionsTemplate } from "./arrangement-clip-actions-template.js";
-import { arrangementAuditionTemplate } from "./arrangement-audition.js";
+import { arrangementAuditionControls, arrangementAuditionRange } from "./arrangement-audition.js";
 
 export const arrangementTimelineTemplate = `
 <section class="arrangement-timeline" data-arr="workspace" aria-label="Multitrack arrangement" hidden>
@@ -38,11 +38,13 @@ export const arrangementTimelineTemplate = `
    <button type="button" data-arr="zoom-out" aria-label="Zoom out" title="Zoom out">−</button><button type="button" data-arr="zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
    <button type="button" data-arr="earlier" aria-label="Scroll earlier" title="Scroll earlier">‹</button><button type="button" data-arr="later" aria-label="Scroll later" title="Scroll later">›</button></div>
  </div>
+ ${arrangementAuditionControls}
  <div class="arr-lanes" data-arr="lanes" role="region" aria-label="Arrangement track and clip waveforms" tabindex="0">
   <div class="arr-ruler"><span>Tracks</span><canvas data-arr="ruler" aria-hidden="true"></canvas></div><div data-arr="rows"></div>
  </div>
  <p data-arr="selection" class="arr-readout"></p>
- ${arrangementAuditionTemplate}
+ <p data-arr="audition-status" class="small" role="status" hidden></p>
+ ${arrangementAuditionRange}
  <details class="arr-timeline-help"><summary>Timeline help</summary>
   <p class="small">Tap a track or clip to select it. Use Move clip for exact placement, or drag in Drag mode. Clip edges trim the source; Escape cancels a drag. Waveforms show the source before volume or EQ. Clip and range ends are exclusive.</p>
   <p data-arr="persistence-note" class="small">Keep this page open to retain your arrangement. Legacy recovery copies do not include these tracks; project saving is not available yet.</p>

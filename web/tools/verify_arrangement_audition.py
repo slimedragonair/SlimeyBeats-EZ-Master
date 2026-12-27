@@ -25,6 +25,10 @@ def verify(browser, base, args, width):
     page.route('**/*', lambda route: route.continue_() if route.request.url.startswith(base) else route.abort())
     page.add_init_script(path=str(Path(__file__).with_name('arrangement_audio_audit.js')))
     a = lambda name: page.locator(f'[data-arr="{name}"]')
+    def count_waveforms():
+        page.wait_for_function('''() => arrangementAudit.waveformsCompleted &&
+            arrangementAudit.waveformsCompleted === arrangementAudit.actions.filter(action => action === "waveform").length''')
+        return page.evaluate('()=>arrangementAudit.waveformsCompleted')
     def verify_snap():
         a('move-clip').click()
         a('move-start').fill('0.12')
@@ -75,8 +79,12 @@ def verify(browser, base, args, width):
     expect(page.locator('#s-play')).to_have_text('Play')
     a('lane-inspector').locator('summary').click()
     a('lane-gain').fill('-6')
+    waveforms_before_gain = count_waveforms()
     a('lane-update').click()
     expect(a('add-files')).to_be_enabled(timeout=30000)
+    waveforms_for_gain = count_waveforms() - waveforms_before_gain
+    if not args.measure_baseline:
+        assert waveforms_for_gain == 0, {'width': width, 'new_waveforms': waveforms_for_gain}
     snapshot = page.evaluate('()=>arrangementAudit.latest')
     a('match-compare').click()
     expect(a('match-compare')).to_have_attribute('aria-pressed', 'true', timeout=30000)
@@ -130,13 +138,20 @@ def verify(browser, base, args, width):
     page.locator('#s-stop').click()
     a('audition-use-clip').click()
     assert page.evaluate('()=>document.documentElement.scrollWidth <= document.documentElement.clientWidth')
+    if not args.measure_baseline:
+        loop, match, lanes = [a(name).bounding_box() for name in ['loop-selection', 'match-compare', 'lanes']]
+        assert loop['y'] + loop['height'] <= lanes['y'] and match['y'] + match['height'] <= lanes['y']
+        if width < 700:
+            assert loop['height'] >= 44 and loop['height'] == match['height']
+            assert loop['x'] + loop['width'] <= match['x']
+        expect(a('audition-status')).to_contain_text('Toggle Loop to use the new range.')
     a('loop-selection').scroll_into_view_if_needed()
     page.screenshot(path=args.out / f'{width}-controls.png')
     assert not [value for value in page.evaluate('()=>arrangementAudit.failures') if value['action'] != 'playback-info']
     context.close()
     return dict(width=width, tracks=len(args.sources), snap_draft_verified=True,
                 crossed_loop_boundary=True, comparison_during_playback=True,
-                matched_restart_rms_db=side_levels, undo_clears_match=True)
+                matched_restart_rms_db=side_levels, undo_clears_match=True, waveforms_for_gain_edit=waveforms_for_gain)
 
 
 def main():
@@ -145,6 +160,7 @@ def main():
     p.add_argument('--out', type=Path, required=True)
     p.add_argument('--sources', type=Path, nargs='+', required=True)
     p.add_argument('--browser', choices=['chromium', 'firefox', 'webkit'], default='chromium')
+    p.add_argument('--measure-baseline', action='store_true', help='Measure an older build without requiring waveform reuse or new layout.')
     args = p.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     original = {path: hashlib.sha256(path.read_bytes()).digest() for path in args.sources}
@@ -154,7 +170,7 @@ def main():
         try:
             with sync_playwright() as pw:
                 browser = getattr(pw, args.browser).launch(headless=True)
-                checks = [verify(browser, f'http://127.0.0.1:{server.server_port}/', args, width) for width in [390, 1100]]
+                checks = [verify(browser, f'http://127.0.0.1:{server.server_port}/', args, width) for width in [320, 390, 1100]]
                 result = dict(engine=browser.version, checks=checks)
                 browser.close()
         finally:

@@ -10,7 +10,12 @@ successfully installed real preview source.
 ## Responsibilities
 
 - `arrangement-timeline-controller.js`: adapter calls, revision/source guards,
-  exposure gate, bounded waveform requests, preview installation and lifecycle.
+  exposure gate, preview installation and lifecycle.
+- `arrangement-waveform-cache.js`: requests and caches source envelopes by
+  project, asset, source interval and bin count. Track and clip settings do
+  not invalidate them. The view admits up to 256 unique visible envelopes and
+  runs at most four requests at once. Project replacement retires older
+  results; completed requests share a redraw scheduled for the next frame.
 - `arrangement-timeline-state.js`: selected stable IDs, project/source geometry,
   navigation, uncommitted gestures and explicit EQ targets.
 - `arrangement-timeline-view.js` and `arrangement-timeline-waveform.js`: virtual
@@ -118,14 +123,21 @@ server source/import and mix/voice controls remained reachable.
    offsets, edge extension and the other detailed clip settings.
 
 In **Local** mode, select a time range or enter precise times under **Set
-listening range**. **Loop selection** repeats at least 0.1 seconds of the
+listening range**. The listening buttons sit above the waveforms.
+**Loop selection** repeats at least 0.1 seconds of the
 current side. **Match A/B loudness** compares up to 30 seconds at the same song
 time in Before last edit and the current arrangement, and lowers the louder
 side during listening only. It needs at least 0.4 seconds of audible material
 on both sides. Moving the selection or editing the project clears the match.
-The displayed loop remains fixed until toggled off; it does not affect export
-or history. Server preview streams do not support these two listening controls
+The displayed loop remains fixed while you change the range. Turn it off and
+back on to use the new range. Looping does not affect export or history.
+Server preview streams do not support these two listening controls
 in this development build; Snap works with either engine.
+
+A Chromium Runecore check at 320, 390 and 1,100 CSS pixels measured one
+waveform request per gain edit before envelope reuse and zero afterward.
+The same run verified loop playback and loudness-matched A/B. These
+are browser checks at simulated widths; physical phones were not tested.
 
 ## Coordinate and interaction rules
 

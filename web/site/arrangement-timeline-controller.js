@@ -11,9 +11,7 @@ import { wireArrangementTrackPicker } from "./arrangement-track-picker.js";
 import { wireArrangementClipMove } from "./arrangement-clip-move.js";
 import { wireArrangementClipActions } from "./arrangement-clip-actions.js";
 import { wireArrangementAudition } from "./arrangement-audition.js";
-
-const MAX_ENVELOPES = 256;
-const MAX_ENVELOPE_REQUESTS = 4;
+import { createArrangementWaveformCache } from "./arrangement-waveform-cache.js";
 
 // The adapter owns decoding, edits/history, DSP and playable sources. This
 // controller owns UI state and never mixes PCM or dispatches to the stem bank.
@@ -22,11 +20,15 @@ export function createArrangementTimeline(host, {
 }) {
     host.innerHTML = arrangementTimelineTemplate;
     const $ = name => host.querySelector(`[data-arr="${name}"]`), model = new ArrangementTimelineState();
-    const envelopes = new Map(), pendingEnvelopes = new Map();
-    const envelopeLru = [];
     let pendingFocus = null;
     let snapshot = { revision: 0, arrangement: null, assets: [], history: {}, capabilities: {} };
-    let busy = false, disposed = false, active = false, exposed = false, generation = 0, abort, previewCurrent = false, frame, envelopeWindow = "", refreshQueued = false, transport = null, libraryGeneration = 0;
+    let busy = false, disposed = false, active = false, exposed = false, generation = 0, abort, previewCurrent = false, frame, waveformFrame, refreshQueued = false, transport = null;
+    const waveforms = createArrangementWaveformCache((assetId, range) => adapter.waveform(assetId, range), () => {
+        if (waveformFrame === undefined) waveformFrame = requestAnimationFrame(() => {
+            waveformFrame = undefined;
+            view.render();
+        });
+    });
     function state() { return { ...snapshot, job_busy: busy, busy: busy || !isEditable(), preview_current: previewCurrent, playable: exposed && usable() && isEditable() }; }
     function notice(text, error = false) {
         if (disposed) return;
@@ -43,7 +45,7 @@ export function createArrangementTimeline(host, {
         if (value.revision < snapshot.revision) throw new Error("A newer arrangement revision is already displayed. Your current work was kept.");
         replaceProject ||= !!snapshot.arrangement && value.epoch !== snapshot.epoch;
         interaction.cancel();
-        if (replaceProject) { model.reset(); ++libraryGeneration; envelopes.clear(); envelopeLru.length = 0; }
+        if (replaceProject) { model.reset(); waveforms.reset(); }
         model.configure(value.arrangement, value.revision, value.assets);
         snapshot = value; previewCurrent = false;
         if (replaceProject) { inspector.reset(); importer.reset(); eq.reset(); closeDialogs(); }
@@ -115,33 +117,6 @@ export function createArrangementTimeline(host, {
             return adopt(value, token);
         });
     }
-    function getEnvelope(assetId, first, last, bins) {
-        const library = libraryGeneration;
-        const windowKey = JSON.stringify([library, snapshot.revision, model.left, model.right, model.selectedClip, Math.floor(view.viewport.scrollTop / 132)]);
-        if (envelopeWindow !== windowKey) { envelopeWindow = windowKey; envelopes.clear(); envelopeLru.length = 0; }
-        const key = JSON.stringify([library, assetId, first, last, bins]);
-        if (envelopes.has(key)) return envelopes.get(key);
-        if (pendingEnvelopes.has(key) || pendingEnvelopes.size >= MAX_ENVELOPE_REQUESTS || !usable() || !snapshot.capabilities?.waveforms) return null;
-        const request = Promise.resolve().then(() => adapter.waveform(assetId, { start_frame: first, end_frame: last, bins }));
-        pendingEnvelopes.set(key, request);
-        Promise.resolve(request).then(envelope => {
-            if (disposed || library !== libraryGeneration || !snapshot.assets.some(asset => asset.id === assetId)) return;
-            if (!Array.isArray(envelope?.peaks) || envelope.peaks.some(pair => !Array.isArray(pair) || pair.length !== 2 || !pair.every(Number.isFinite)))
-                throw new Error("The source waveform metadata is invalid.");
-            envelopes.set(key, envelope);
-            envelopeLru.push(key);
-            while (envelopeLru.length > MAX_ENVELOPES) {
-                const old = envelopeLru.shift();
-                envelopes.set(old, { deferred: true });
-            }
-        }).catch(error => {
-            if (!disposed) envelopes.set(key, { error: error.message || String(error) });
-        }).finally(() => {
-            pendingEnvelopes.delete(key);
-            if (!disposed) view.render();
-        });
-        return null;
-    }
     function repaint(reveal = false) {
         sync(); if (reveal) view.reveal(model.selectedLane);
     }
@@ -162,7 +137,8 @@ export function createArrangementTimeline(host, {
         if (!model.selectClip(id)) return;
         model.revealClip(id); repaint(true);
     }
-    const view = createArrangementTimelineView(host, { getEnvelope,
+    const view = createArrangementTimelineView(host, { waveforms,
+        waveformEnabled: () => usable() && !!snapshot.capabilities?.waveforms,
         selectLane: id => { if (!busy) { chooseTrack(id); repaint(); } },
         selectClip: id => { if (!busy) { model.selectClip(id); repaint(); } },
         toggleLane: (id, field) => {
@@ -320,8 +296,9 @@ export function createArrangementTimeline(host, {
         refresh,
         state,
         ready: () => exposed && usable(),
-        metrics: () => ({ ...view.metrics(), cached_envelopes: envelopes.size, pending_envelopes: pendingEnvelopes.size }),
+        metrics: () => ({ ...view.metrics(), ...waveforms.metrics() }),
         dispose() { disposed = true; active = false; ++generation; abort?.abort(); transport?.pause(); cancelAnimationFrame(frame);
-            interaction.dispose(); closeDialogs(); inspector.dispose(); importer.dispose(); view.dispose(); eq.dispose(); envelopes.clear(); pendingEnvelopes.clear(); host.replaceChildren(); },
+            cancelAnimationFrame(waveformFrame); waveforms.dispose();
+            interaction.dispose(); closeDialogs(); inspector.dispose(); importer.dispose(); view.dispose(); eq.dispose(); host.replaceChildren(); },
     };
 }
